@@ -4,6 +4,8 @@ MOC significa **Map of Content**: este é o índice navegável das fontes de ver
 
 ## Comece aqui
 
+- [Foundation Readiness — candidato a freeze](context/foundation-readiness.md)
+
 - [Manifesto estruturado da fundação (DRAFT)](context/manifest.json) e [schema](context/manifest.schema.json)
 - [Three Contracts Standard (DRAFT)](docs/GOVERNANCE/THREE_CONTRACTS_STANDARD.md)
 

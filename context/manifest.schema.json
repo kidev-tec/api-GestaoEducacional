@@ -11,7 +11,8 @@
     "entrypoints",
     "contracts",
     "evidence",
-    "approval"
+    "approval",
+    "foundationReadiness"
   ],
   "properties": {
     "schemaVersion": {
@@ -149,6 +150,56 @@
           "type": "string"
         }
       }
+    },
+    "foundationReadiness": {
+      "type": "object",
+      "required": [
+        "status",
+        "scope",
+        "required",
+        "deferredToEvolution",
+        "prerequisiteDecisions",
+        "review"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "CANDIDATE",
+            "FROZEN"
+          ]
+        },
+        "scope": {
+          "type": "string"
+        },
+        "required": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "deferredToEvolution": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "prerequisiteDecisions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "review": {
+          "enum": [
+            "NOT_RUN",
+            "PASS",
+            "FAIL"
+          ]
+        }
+      },
+      "additionalProperties": false
     }
   },
   "$defs": {

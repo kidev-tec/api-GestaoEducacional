@@ -53,6 +53,8 @@ Conventional Commits (`feat(finance): ...`), PR pequeno, descrição em PT-BR, l
 
 ## Contexto canônico
 
+Entrada estruturada: `context/manifest.json`; valide com `npm run context:validate`. `npm run setup`, `npm run doctor` e `npm run verify` fornecem a interface de fundação. Leia `context/foundation-readiness.md` para distinguir freeze estrutural de release comercial.
+
 Proposta integrada DES/API/REG: `docs/GOVERNANCE/THREE_CONTRACTS_STANDARD.md` (DRAFT até aprovação). Figma handoff: https://www.figma.com/design/0cdOykyAtBsSdtayWGt9cF?node-id=11-299. Utilize as referências como contexto de refinamento, não como autorização de implementação de specs DRAFT. Verifique divergências de tokens e mapeamentos antes de aprovar UI.
 
 `ARCHITECTURE.md` (contrato estrutural) e `DESIGN.md` (contrato de experiência) devem ser lidos antes de modificar código ou UI. Ambos estão `DRAFT`; ADRs e specs `APPROVED` prevalecem sobre propostas conflitantes, conforme a hierarquia acima.
