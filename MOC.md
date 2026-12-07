@@ -4,6 +4,9 @@ MOC significa **Map of Content**: este é o índice navegável das fontes de ver
 
 ## Comece aqui
 
+- [Manifesto estruturado da fundação (DRAFT)](context/manifest.json) e [schema](context/manifest.schema.json)
+- [Three Contracts Standard (DRAFT)](docs/GOVERNANCE/THREE_CONTRACTS_STANDARD.md)
+
 - [Contrato arquitetural canônico](ARCHITECTURE.md)
 - [Contrato de UX/UI canônico](DESIGN.md)
 - [Plano por gates](PLAN.md)
