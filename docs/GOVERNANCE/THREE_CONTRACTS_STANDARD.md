@@ -10,8 +10,9 @@ Design (Product Design + human product owner), API (backend + consumer owners), 
 
 Figma: https://www.figma.com/design/0cdOykyAtBsSdtayWGt9cF
 Foundation frame: https://www.figma.com/design/0cdOykyAtBsSdtayWGt9cF?node-id=1-68
+Developer handoff: https://www.figma.com/design/0cdOykyAtBsSdtayWGt9cF?node-id=11-299
 Initial components: Button/Primary (1:63), Card/Metric (1:65); light (1:91) and dark (1:100).
-58 native variables, including primitive aliases, semantic light/dark modes and metrics. Based on site-GestaoEducacional docs/BRAND/DESIGN_TOKENS.json, tokens.css and DESIGN.md. Brand and name remain DRAFT. Roboto is a provisional Figma font for the code's system-ui stack; validate before approval. CSS token names proposed where absent must be reconciled with actual package tokens. Confirm organizational/commercial Figma workspace and access before publishing the library.
+70 native variables, including primitive aliases, semantic light/dark modes, metrics and 17 typography sizes. Static geometry audit: 240/240 audited text nodes bound; zero detected overflow or sibling intersections. See context/manifest.json for evidence and limitations. Based on site-GestaoEducacional docs/BRAND/DESIGN_TOKENS.json, tokens.css and DESIGN.md. Brand and name remain DRAFT. Roboto is a provisional Figma font for the code's system-ui stack; validate before approval. CSS token names proposed where absent must be reconciled with actual package tokens. Confirm organizational/commercial Figma workspace and access before publishing the library.
 
 Gate DES: every P0 journey has approved editable frames, states (loading, empty, error, denied, success, stale), responsive behavior, component variants, accessible focus and WCAG 2.2 AA assessment. Record URL, node ID, version, source token and implementation/test path. Visual regression and keyboard/assistive testing required. Design drift blocks release. Figma approval is not functional approval.
 
