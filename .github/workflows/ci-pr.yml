@@ -217,10 +217,10 @@ jobs:
           set -eu
           unsigned=""
           if [ "$EVENT_NAME" = "pull_request" ]; then
-            unsigned=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits" --paginate --jq '.[] | select(.verification.verified != true) | .sha')
+            unsigned=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits" --paginate --jq '.[] | select(.commit.verification.verified != true) | .sha')
           else
             # push: best-effort documentado (SPEC D-5) — valida o commit head
-            unsigned=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA" --jq 'select(.verification.verified != true) | .sha' || echo "$HEAD_SHA")
+            unsigned=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA" --jq 'select(.commit.verification.verified != true) | .sha' || echo "$HEAD_SHA")
           fi
           if [ -n "$unsigned" ]; then
             echo "Commits sem assinatura válida:"
@@ -334,11 +334,9 @@ jobs:
         run: node scripts/verify-licenses.mjs licenses.json
       - name: Upload SBOM
         if: always()
-        env:
-          SHA_SHORT: ${GITHUB_SHA::7}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: sbom-${{ env.SHA_SHORT }}
+          name: sbom-${{ github.sha }}
           path: |
             sbom.cdx.json
             licenses.json
@@ -395,11 +393,9 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload gate results
         if: always()
-        env:
-          SHA_SHORT: ${GITHUB_SHA::7}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: gate-results-${{ env.SHA_SHORT }}
+          name: gate-results-${{ github.sha }}
           path: results/gate-summary.json
           if-no-files-found: error
           retention-days: 30
