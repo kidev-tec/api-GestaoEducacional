@@ -12,3 +12,4 @@ coverage/
 apps/desktop/release/
 apps/desktop/lib.js
 apps/desktop/main.js
+licenses*.json

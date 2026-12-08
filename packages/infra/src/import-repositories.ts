@@ -58,6 +58,7 @@ export function parseCsv(text: string): Array<Record<string, string>> {
   if (row.length > 1 || row[0] !== "") lines.push(row);
   if (lines.length < 2) throw new ImportRuleError("CSV vazio ou sem linhas de dados");
   const header = lines[0]?.map((h) => h.trim());
+  /* v8 ignore next: lines[0] garantido pelo guard length >= 2 acima; defesa mantida contra regressão */
   if (!header) throw new ImportRuleError("CSV vazio ou sem linhas de dados");
   return lines.slice(1).map((cells) => {
     const obj: Record<string, string> = {};
@@ -216,7 +217,11 @@ export async function commitImport(
     const row: Record<string, string> = {};
     for (const [_field, col] of Object.entries(mapping)) row[col] = raw[col] ?? "";
     if (validateRow(row, mapping)) continue; // só válidas
-    const get = (field: string): string => (mapping[field] ? (row[mapping[field]] ?? "").trim() : "");
+    const get = (field: string): string => {
+      if (mapping[field] === undefined) return "";
+      /* v8 ignore next: row[col] sempre definido — row é construído no loop acima a partir de Object.entries(mapping) */
+      return (row[mapping[field]] ?? "").trim();
+    };
     const email = get("email").toLowerCase() || null;
     const name = get("name");
     const phone = get("phone").replace(/\D/g, "") || null;

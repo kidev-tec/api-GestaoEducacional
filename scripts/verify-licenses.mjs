@@ -23,7 +23,7 @@ for (const [pkg, meta] of Object.entries(licenses)) {
   // license-checker emite string, array, ou expressões "(MIT OR Apache-2.0)"; '*' = família.
   const raw = Array.isArray(lics) ? lics.map(String) : [String(lics)];
   for (const rawL of raw) {
-    for (const l of rawL.split(/\s+OR\s+|\(|\)|\s*,\s*/).filter(Boolean)) {
+    for (const l of rawL.split(/\s+OR\s+|\s+AND\s+|\(|\)|\s*,\s*/).filter(Boolean)) {
       found.set(l, (found.get(l) ?? 0) + 1);
       if (l === "UNKNOWN" || !allow.has(l)) {
         problems.push(`${pkg}: licença ${rawL} fora da allowlist`);

@@ -188,6 +188,7 @@ export async function computeFunnel(
   );
   const neverMoved = Number((stillFirst.rows[0] as { n: number }).n);
   const firstStat = statMap.get(firstStage.id);
+  /* v8 ignore next: inalcançável — statMap é populado a partir do próprio stagesList (mesma fonte de firstStage); guard mantém defesa contra regressão futura */
   if (!firstStat) throw new Error(`estatísticas ausentes para o primeiro estágio ${firstStage.id}`);
   const totalEntered = firstStat.entered + neverMoved;
   const currentWon = await c.query(

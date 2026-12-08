@@ -5,7 +5,8 @@
     "includes": [
       "**",
       "!**/{dist,coverage,release,node_modules,.stryker-tmp,reports}",
-      "!**/*.d.ts"
+      "!**/*.d.ts",
+      "!licenses*.json"
     ]
   },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },

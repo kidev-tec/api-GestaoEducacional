@@ -42,11 +42,13 @@ jobs:
         run: npx --no-install cyclonedx-npm --output-file sbom.cdx.json
       - name: Licenças
         run: |
-          npx --no-install license-checker --json --out licenses.json
+          npx --no-install license-checker --json --start . > licenses.json
           node scripts/verify-licenses.mjs licenses.json
       - name: Evidence manifest (sha dos inputs — D-15)
         run: |
+          # shellcheck disable=SC2016 # $ é expandido pelo node, não pelo shell
           mkdir -p results
+          # shellcheck disable=SC2016 # template strings expandidas pelo node, não pelo shell
           node -e '
             const fs = require("fs");
             const m = {

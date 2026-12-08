@@ -328,7 +328,8 @@ jobs:
       - name: Generate SBOM (CycloneDX)
         run: npx --no-install cyclonedx-npm --output-file sbom.cdx.json
       - name: Generate license report
-        run: npx --no-install license-checker --json --out licenses.json
+        # license-checker --out é buggy (gera {} vazio) — usar stdout redirect
+        run: npx --no-install license-checker --json --start . > licenses.json
       - name: Verify licenses against allowlist
         run: node scripts/verify-licenses.mjs licenses.json
       - name: Upload SBOM
