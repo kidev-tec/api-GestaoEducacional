@@ -23,10 +23,7 @@
       "minLength": 1
     },
     "status": {
-      "enum": [
-        "DRAFT",
-        "APPROVED"
-      ]
+      "enum": ["DRAFT", "APPROVED"]
     },
     "asOf": {
       "type": "string",
@@ -34,10 +31,7 @@
     },
     "scope": {
       "type": "object",
-      "required": [
-        "repositories",
-        "excluded"
-      ],
+      "required": ["repositories", "excluded"],
       "properties": {
         "repositories": {
           "type": "array",
@@ -66,11 +60,7 @@
     },
     "contracts": {
       "type": "object",
-      "required": [
-        "DES",
-        "API",
-        "REG"
-      ],
+      "required": ["DES", "API", "REG"],
       "additionalProperties": false,
       "properties": {
         "DES": {
@@ -88,23 +78,13 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": [
-          "id",
-          "status",
-          "url",
-          "scope"
-        ],
+        "required": ["id", "status", "url", "scope"],
         "properties": {
           "id": {
             "type": "string"
           },
           "status": {
-            "enum": [
-              "PASS",
-              "FAIL",
-              "NOT_RUN",
-              "UNKNOWN"
-            ]
+            "enum": ["PASS", "FAIL", "NOT_RUN", "UNKNOWN"]
           },
           "url": {
             "type": "string"
@@ -121,30 +101,16 @@
     },
     "approval": {
       "type": "object",
-      "required": [
-        "foundation",
-        "masterPrompt",
-        "production",
-        "rule"
-      ],
+      "required": ["foundation", "masterPrompt", "production", "rule"],
       "properties": {
         "foundation": {
-          "enum": [
-            "BLOCKED",
-            "APPROVED"
-          ]
+          "enum": ["BLOCKED", "APPROVED"]
         },
         "masterPrompt": {
-          "enum": [
-            "BLOCKED",
-            "APPROVED"
-          ]
+          "enum": ["BLOCKED", "APPROVED"]
         },
         "production": {
-          "enum": [
-            "BLOCKED",
-            "APPROVED"
-          ]
+          "enum": ["BLOCKED", "APPROVED"]
         },
         "rule": {
           "type": "string"
@@ -163,10 +129,7 @@
       ],
       "properties": {
         "status": {
-          "enum": [
-            "CANDIDATE",
-            "FROZEN"
-          ]
+          "enum": ["CANDIDATE", "FROZEN"]
         },
         "scope": {
           "type": "string"
@@ -192,11 +155,7 @@
           }
         },
         "review": {
-          "enum": [
-            "NOT_RUN",
-            "PASS",
-            "FAIL"
-          ]
+          "enum": ["NOT_RUN", "PASS", "FAIL"]
         }
       },
       "additionalProperties": false
@@ -205,21 +164,10 @@
   "$defs": {
     "contract": {
       "type": "object",
-      "required": [
-        "status",
-        "blockers",
-        "source"
-      ],
+      "required": ["status", "blockers", "source"],
       "properties": {
         "status": {
-          "enum": [
-            "PASS",
-            "PARTIAL",
-            "FAIL",
-            "UNKNOWN",
-            "NOT_RUN",
-            "LEGAL_REVIEW_REQUIRED"
-          ]
+          "enum": ["PASS", "PARTIAL", "FAIL", "UNKNOWN", "NOT_RUN", "LEGAL_REVIEW_REQUIRED"]
         },
         "source": {
           "type": "string"

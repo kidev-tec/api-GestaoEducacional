@@ -2,24 +2,24 @@
  * Enrollment — spec: specs/canonical/EDU-ENROLLMENT.md
  * State machine + idempotency key + tenant invariant + audit.
  */
-import type { TenantContext } from '@erp/core/src/tenancy.js';
-import { assertBelongsToTenant } from '@erp/core/src/tenancy.js';
-import { AuditStore } from '@erp/core/src/audit.js';
+import type { TenantContext } from "@erp/core/src/tenancy.js";
+import { assertBelongsToTenant } from "@erp/core/src/tenancy.js";
+import type { AuditStore } from "@erp/core/src/audit.js";
 
 export type EnrollmentState =
-  | 'DRAFT'
-  | 'PENDING_DOCUMENTS'
-  | 'PENDING_APPROVAL'
-  | 'ACTIVE'
-  | 'COMPLETED'
-  | 'CANCELED'
-  | 'REJECTED';
+  | "DRAFT"
+  | "PENDING_DOCUMENTS"
+  | "PENDING_APPROVAL"
+  | "ACTIVE"
+  | "COMPLETED"
+  | "CANCELED"
+  | "REJECTED";
 
 const TRANSITIONS: Record<EnrollmentState, readonly EnrollmentState[]> = {
-  DRAFT: ['PENDING_DOCUMENTS', 'CANCELED', 'REJECTED'],
-  PENDING_DOCUMENTS: ['PENDING_APPROVAL', 'CANCELED'],
-  PENDING_APPROVAL: ['ACTIVE', 'CANCELED', 'REJECTED'],
-  ACTIVE: ['COMPLETED', 'CANCELED'],
+  DRAFT: ["PENDING_DOCUMENTS", "CANCELED", "REJECTED"],
+  PENDING_DOCUMENTS: ["PENDING_APPROVAL", "CANCELED"],
+  PENDING_APPROVAL: ["ACTIVE", "CANCELED", "REJECTED"],
+  ACTIVE: ["COMPLETED", "CANCELED"],
   COMPLETED: [],
   CANCELED: [],
   REJECTED: [],
@@ -28,7 +28,7 @@ const TRANSITIONS: Record<EnrollmentState, readonly EnrollmentState[]> = {
 export class InvalidTransitionError extends Error {
   constructor(from: EnrollmentState, to: EnrollmentState) {
     super(`invalid enrollment transition ${from} -> ${to}`);
-    this.name = 'InvalidTransitionError';
+    this.name = "InvalidTransitionError";
   }
 }
 
@@ -53,12 +53,12 @@ export interface EnrollmentCommand {
   offerRef: TenantRef;
 }
 
-export type ConflictError = Error & { readonly name: 'IdempotencyConflictError' };
+export type ConflictError = Error & { readonly name: "IdempotencyConflictError" };
 
 export class IdempotencyConflictError extends Error {
   constructor(key: string) {
     super(`idempotency key ${key} reused with different payload`);
-    this.name = 'IdempotencyConflictError';
+    this.name = "IdempotencyConflictError";
   }
 }
 
@@ -69,10 +69,7 @@ function assertRefInTenant(ref: TenantRef, ctx: TenantContext): void {
 export class EnrollmentService {
   private readonly records = new Map<string, EnrollmentRecord>();
   /** key -> { fingerprint, result } — idempotência de criação. */
-  private readonly idempotency = new Map<
-    string,
-    { fingerprint: string; enrollmentId: string }
-  >();
+  private readonly idempotency = new Map<string, { fingerprint: string; enrollmentId: string }>();
   private nextId = 1;
 
   constructor(private readonly audit: AuditStore) {}
@@ -83,11 +80,7 @@ export class EnrollmentService {
    * - mesma key + payload diferente → IdempotencyConflictError
    */
   enroll(cmd: EnrollmentCommand): EnrollmentRecord {
-    const fingerprint = JSON.stringify([
-      cmd.tenantCtx.tenantId,
-      cmd.studentId,
-      cmd.offerId,
-    ]);
+    const fingerprint = JSON.stringify([cmd.tenantCtx.tenantId, cmd.studentId, cmd.offerId]);
     const previous = this.idempotency.get(cmd.idempotencyKey);
     if (previous) {
       if (previous.fingerprint !== fingerprint) {
@@ -108,15 +101,15 @@ export class EnrollmentService {
       tenantId: cmd.tenantCtx.tenantId,
       studentId: cmd.studentId,
       offerId: cmd.offerId,
-      state: 'DRAFT',
+      state: "DRAFT",
     };
     this.records.set(id, rec);
     this.idempotency.set(cmd.idempotencyKey, { fingerprint, enrollmentId: id });
     this.audit.append({
       tenantId: rec.tenantId,
-      actorId: 'system',
-      action: 'enrollment.create',
-      resourceType: 'enrollment',
+      actorId: "system",
+      action: "enrollment.create",
+      resourceType: "enrollment",
       resourceId: id,
     });
     return rec;
@@ -138,7 +131,7 @@ export class EnrollmentService {
       tenantId: rec.tenantId,
       actorId,
       action: `enrollment.transition.${to}`,
-      resourceType: 'enrollment',
+      resourceType: "enrollment",
       resourceId: id,
     });
     return rec;

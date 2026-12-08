@@ -9,10 +9,7 @@
       "https://github.com/kidev-tec/site-GestaoEducacional",
       "https://github.com/kidev-tec/app-GestaoEducacional"
     ],
-    "excluded": [
-      "Agenva",
-      "site-kidev"
-    ]
+    "excluded": ["Agenva", "site-kidev"]
   },
   "entrypoints": [
     "AGENTS.md",
@@ -36,13 +33,7 @@
         "components": "11:292",
         "handoff": "11:293"
       },
-      "screenIds": [
-        "6:40",
-        "6:228",
-        "6:395",
-        "8:255",
-        "8:290"
-      ],
+      "screenIds": ["6:40", "6:228", "6:395", "8:255", "8:290"],
       "source": "https://github.com/kidev-tec/site-GestaoEducacional/blob/main/docs/BRAND/DESIGN_TOKENS.json",
       "actualCss": "https://github.com/kidev-tec/site-GestaoEducacional/blob/main/packages/tokens/src/tokens.css",
       "blockers": [
@@ -70,18 +61,8 @@
       "status": "LEGAL_REVIEW_REQUIRED",
       "source": "docs/GOVERNANCE/THREE_CONTRACTS_STANDARD.md",
       "discovery": "https://github.com/ctresb/leis",
-      "ids": [
-        "REG-01",
-        "REG-02",
-        "REG-03",
-        "REG-04",
-        "REG-05",
-        "REG-06"
-      ],
-      "blockers": [
-        "APPLICABILITY_AND_OFFICIAL_SOURCE_REVIEW",
-        "QUALIFIED_HUMAN_APPROVAL"
-      ]
+      "ids": ["REG-01", "REG-02", "REG-03", "REG-04", "REG-05", "REG-06"],
+      "blockers": ["APPLICABILITY_AND_OFFICIAL_SOURCE_REVIEW", "QUALIFIED_HUMAN_APPROVAL"]
     }
   },
   "evidence": [

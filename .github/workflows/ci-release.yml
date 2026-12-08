@@ -1,0 +1,123 @@
+# ci-release — release candidate (SPEC D-1): verify completo + SBOM + manifest de evidência.
+# Sem deploy, sem GitHub Release, sem write (SPEC §1.5). Tag v* ou workflow_dispatch.
+name: ci-release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ---- release-manifest: verify completo (doctor+typecheck+test+dod) + SBOM + evidência por SHA ----
+  # PLAN (api): sem artefatos Docker/web nesta fase → manifest de EVIDÊNCIA (sha dos inputs).
+  release-manifest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install (determinístico — sem fallback)
+        run: npm ci
+      - name: Doctor
+        run: npm run doctor
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Tests (context:validate + workspaces 100×4)
+        run: npm test
+      - name: Audit DoD
+        run: node scripts/audit-dod.mjs --full
+      - name: SBOM (CycloneDX)
+        run: npx --no-install cyclonedx-npm --output-file sbom.cdx.json
+      - name: Licenças
+        run: |
+          npx --no-install license-checker --json --out licenses.json
+          node scripts/verify-licenses.mjs licenses.json
+      - name: Evidence manifest (sha dos inputs — D-15)
+        run: |
+          mkdir -p results
+          node -e '
+            const fs = require("fs");
+            const m = {
+              schemaVersion: 1,
+              repo: process.env.GITHUB_REPOSITORY,
+              ref: process.env.GITHUB_REF,
+              sha: process.env.GITHUB_SHA,
+              runUrl: `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`,
+              inputs: {
+                lockfileSha: require("crypto").createHash("sha256").update(fs.readFileSync("package-lock.json")).digest("hex"),
+                sbom: "sbom.cdx.json",
+                licenses: "licenses.json",
+              },
+              note: "sem artefatos Docker/web nesta fase — manifest de evidência (PLAN api)",
+            };
+            fs.writeFileSync("results/release-evidence.json", JSON.stringify(m, null, 2) + "\n");
+            console.log(JSON.stringify(m));
+          '
+      - name: Upload release evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-evidence-${{ github.sha }}
+          path: |
+            results/release-evidence.json
+            sbom.cdx.json
+            licenses.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Report result
+        if: always()
+        run: node scripts/report-result.mjs release-manifest ${{ job.status == 'success' && 'pass' || 'fail' }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: result-release-manifest
+          path: results/release-manifest.json
+          if-no-files-found: error
+
+  # ---- release-gate: agregador da lane release ----
+  release-gate:
+    needs: [release-manifest]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: result-*
+          path: results
+          merge-multiple: true
+      - name: Aggregate gates (release)
+        run: node scripts/gate-aggregate.mjs release
+      - name: Step summary
+        if: always()
+        run: |
+          {
+            echo "## release-gate — ci-release"
+            echo '```json'
+            cat results/gate-summary.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload gate results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gate-results-release-${{ github.run_id }}
+          path: results/gate-summary.json
+          if-no-files-found: error
+          retention-days: 90

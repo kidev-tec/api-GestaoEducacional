@@ -8,8 +8,8 @@ export interface TenantContext {
 
 export class MissingTenantError extends Error {
   constructor() {
-    super('tenant context is required');
-    this.name = 'MissingTenantError';
+    super("tenant context is required");
+    this.name = "MissingTenantError";
   }
 }
 
@@ -29,7 +29,7 @@ export function assertBelongsToTenant(record: { tenantId: string }, ctx: TenantC
 export class TenantIsolationViolationError extends Error {
   constructor(currentTenant: string, recordTenant: string) {
     super(`cross-tenant access denied (ctx=${currentTenant}, record=${recordTenant})`);
-    this.name = 'TenantIsolationViolationError';
+    this.name = "TenantIsolationViolationError";
   }
 }
 

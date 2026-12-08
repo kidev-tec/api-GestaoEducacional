@@ -1,0 +1,404 @@
+# ci-pr — lane de PR (SPEC D-1, D-2, D-3, D-6, D-7, D-14)
+# Jobs com IDs estáveis (fonte: config/ci-jobs.json). Renomear job = quebrar required check.
+name: ci-pr
+
+on:
+  pull_request:
+    branches: [main, staging, staging-local]
+  push:
+    branches: [main, staging, staging-local, "feat/**", "docs/**"]
+
+permissions: {}
+
+concurrency:
+  group: ci-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---- setup-doctor: npm ci (prova lockfile, Req 8) + doctor (JSON) ----
+  setup-doctor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install (determinístico — sem fallback)
+        run: npm ci
+      - name: Doctor
+        run: npm run doctor
+      - name: Report result
+        if: always()
+        run: node scripts/report-result.mjs setup-doctor ${{ job.status == 'success' && 'pass' || 'fail' }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: result-setup-doctor
+          path: results/setup-doctor.json
+          if-no-files-found: error
+
+  # ---- lint-format: Biome (D-9) ----
+  lint-format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install (determinístico — sem fallback)
+        run: npm ci
+      - name: Biome lint + format check
+        run: npx --no-install biome ci --error-on-warnings .
+      - name: Report result
+        if: always()
+        run: node scripts/report-result.mjs lint-format ${{ job.status == 'success' && 'pass' || 'fail' }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: result-lint-format
+          path: results/lint-format.json
+          if-no-files-found: error
+
+  # ---- typecheck: tsc intacto ----
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install (determinístico — sem fallback)
+        run: npm ci
+      - name: Typecheck (apps/api)
+        run: npm run typecheck
+      - name: Report result
+        if: always()
+        run: node scripts/report-result.mjs typecheck ${{ job.status == 'success' && 'pass' || 'fail' }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: result-typecheck
+          path: results/typecheck.json
+          if-no-files-found: error
+
+  # ---- unit-coverage: npm test (thresholds vitest intocados) + relatório obrigatório (D-10) ----
+  unit-coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install (determinístico — sem fallback)
+        run: npm ci
+      - name: Unit + coverage 100×4 (context:validate + workspaces)
+        run: npm test
+      - name: Verify coverage reports (ausente = FALHA — Req 14)
+        run: node scripts/verify-coverage-reports.mjs
+      - name: Upload coverage summaries
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-summaries
+          path: |
+            apps/api/coverage/coverage-summary.json
+            packages/core/coverage/coverage-summary.json
+            packages/education/coverage/coverage-summary.json
+            packages/infra/coverage/coverage-summary.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Report result
+        if: always()
+        run: node scripts/report-result.mjs unit-coverage ${{ job.status == 'success' && 'pass' || 'fail' }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: result-unit-coverage
+          path: results/unit-coverage.json
+          if-no-files-found: error
+
+  # ---- manifest-validate: contexto canônico (D-2) ----
+  manifest-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install (determinístico — sem fallback)
+        run: npm ci
+      - name: Context validate
+        run: npm run context:validate
+      - name: Kit validate
+        run: python3 scripts/validate_kit.py
+      - name: Report result
+        if: always()
+        run: node scripts/report-result.mjs manifest-validate ${{ job.status == 'success' && 'pass' || 'fail' }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: result-manifest-validate
+          path: results/manifest-validate.json
+          if-no-files-found: error
+
+  # ---- dod-audit: igual ao job atual (paridade gates.yml) ----
+  dod-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install (determinístico — sem fallback)
+        run: npm ci
+      - name: Audit DoD (migrations idempotentes, secrets, console.log)
+        run: node scripts/audit-dod.mjs --full
+      - name: Report result
+        if: always()
+        run: node scripts/report-result.mjs dod-audit ${{ job.status == 'success' && 'pass' || 'fail' }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: result-dod-audit
+          path: results/dod-audit.json
+          if-no-files-found: error
+
+  # ---- gpg-verify: assinatura dos commits do PR (D-5) ----
+  gpg-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Verify commit signatures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eu
+          unsigned=""
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            unsigned=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/commits" --paginate --jq '.[] | select(.verification.verified != true) | .sha')
+          else
+            # push: best-effort documentado (SPEC D-5) — valida o commit head
+            unsigned=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA" --jq 'select(.verification.verified != true) | .sha' || echo "$HEAD_SHA")
+          fi
+          if [ -n "$unsigned" ]; then
+            echo "Commits sem assinatura válida:"
+            echo "$unsigned"
+            exit 1
+          fi
+          echo "Todos os commits estão assinados e verificados."
+      - name: Report result
+        if: always()
+        run: node scripts/report-result.mjs gpg-verify ${{ job.status == 'success' && 'pass' || 'fail' }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: result-gpg-verify
+          path: results/gpg-verify.json
+          if-no-files-found: error
+
+  # ---- secret-scan: gitleaks (D-12) ----
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Report result
+        if: always()
+        run: node scripts/report-result.mjs secret-scan ${{ job.status == 'success' && 'pass' || 'fail' }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: result-secret-scan
+          path: results/secret-scan.json
+          if-no-files-found: error
+
+  # ---- sast-codeql: CodeQL js-ts (D-12) ----
+  sast-codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: github/codeql-action/init@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/analyze@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5
+        with:
+          category: "/language:javascript-typescript"
+      - name: Report result
+        if: always()
+        run: node scripts/report-result.mjs sast-codeql ${{ job.status == 'success' && 'pass' || 'fail' }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: result-sast-codeql
+          path: results/sast-codeql.json
+          if-no-files-found: error
+
+  # ---- dependency-audit: deps de produção (D-12) ----
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: npm audit (produção, high)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Report result
+        if: always()
+        run: node scripts/report-result.mjs dependency-audit ${{ job.status == 'success' && 'pass' || 'fail' }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: result-dependency-audit
+          path: results/dependency-audit.json
+          if-no-files-found: error
+
+  # ---- sbom-licenses: CycloneDX + license-checker + allowlist (D-13) ----
+  sbom-licenses:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install (determinístico — sem fallback)
+        run: npm ci
+      - name: Generate SBOM (CycloneDX)
+        run: npx --no-install cyclonedx-npm --output-file sbom.cdx.json
+      - name: Generate license report
+        run: npx --no-install license-checker --json --out licenses.json
+      - name: Verify licenses against allowlist
+        run: node scripts/verify-licenses.mjs licenses.json
+      - name: Upload SBOM
+        if: always()
+        env:
+          SHA_SHORT: ${GITHUB_SHA::7}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sbom-${{ env.SHA_SHORT }}
+          path: |
+            sbom.cdx.json
+            licenses.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Report result
+        if: always()
+        run: node scripts/report-result.mjs sbom-licenses ${{ job.status == 'success' && 'pass' || 'fail' }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: result-sbom-licenses
+          path: results/sbom-licenses.json
+          if-no-files-found: error
+
+  # ---- quality-gate: agregador obrigatório (D-2/D-14) — nada de trabalho real ----
+  quality-gate:
+    needs:
+      - setup-doctor
+      - lint-format
+      - typecheck
+      - unit-coverage
+      - manifest-validate
+      - dod-audit
+      - gpg-verify
+      - secret-scan
+      - sast-codeql
+      - dependency-audit
+      - sbom-licenses
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Download job results
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: result-*
+          path: results
+          merge-multiple: true
+      - name: Aggregate gates (ausente/falho = FALHA)
+        run: node scripts/gate-aggregate.mjs pr
+      - name: Step summary
+        if: always()
+        run: |
+          {
+            echo "## quality-gate — ci-pr"
+            echo '```json'
+            cat results/gate-summary.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload gate results
+        if: always()
+        env:
+          SHA_SHORT: ${GITHUB_SHA::7}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gate-results-${{ env.SHA_SHORT }}
+          path: results/gate-summary.json
+          if-no-files-found: error
+          retention-days: 30
