@@ -12,6 +12,7 @@ import {
   listVersions,
   resolveTemplate,
   mapTemplateError,
+  scanRawPlaceholders,
 } from "../src/comm-template-repositories.js";
 import { NotFoundError } from "../src/people-repositories.js";
 
@@ -374,3 +375,27 @@ describe("list / versions / map", () => {
     expect(mapTemplateError(new Error("x")).status).toBe(500);
   });
 });
+
+describe("scan/resolve sem regex — branches residuais (100x4)", () => {
+  it("{{ sem fechamento: scan para no fim sem lançar nada", () => {
+    expect(extractPlaceholdersSafe("prefixo {{aberto sem fim")).toEqual([]);
+  });
+  it("resolveTemplate: placeholder malformado passa literal (validação de create rejeita antes)", () => {
+    const out = resolveTemplate("a {{nome-com-hífen}} b {{ok}} c", { ok: "X" });
+    expect(out).toBe("a {{nome-com-hífen}} b X c");
+  });
+  it("scanRawPlaceholders: múltiplos pares e primeiro sem fechamento", () => {
+    const parts = scanRawPlaceholders("{{a}} x {{ b }}");
+    expect(parts).toHaveLength(2);
+    expect(parts[1]?.raw).toBe(" b ");
+    const none = scanRawPlaceholders("sem placeholders {{aberto");
+    expect(none).toHaveLength(0);
+  });
+});
+
+function extractPlaceholdersSafe(text: string): string[] {
+  // reuso do export scanRawPlaceholders via filtro público:
+  return scanRawPlaceholders(text)
+    .map((p) => p.raw.trim())
+    .filter((name) => /^[a-z_][a-z0-9_]*$/.test(name));
+}

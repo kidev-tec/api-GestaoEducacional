@@ -204,3 +204,12 @@ describe("branches finais lead", () => {
     expect(moved.stage).toBe("QUALIFIED");
   });
 });
+
+describe("isEmail branches residuais (100x4)", () => {
+  it("email com ponto final no domínio é inválido (dot no fim)", async () => {
+    const { client } = fakeClient(() => []);
+    await expect(
+      createLead(client, "T", { name: "X", email: "a@b.", source: "website" }),
+    ).rejects.toThrow(LeadRuleError);
+  });
+});

@@ -19,7 +19,9 @@ export function mapTemplateError(e: unknown): { status: number } {
 // Um "raw" é o conteúdo entre {{ e }}; "name" é o raw aparado (trim).
 const PLACEHOLDER_NAME_RE = /^[a-z_][a-z0-9_]*$/;
 
-export function scanRawPlaceholders(text: string): Array<{ start: number; end: number; raw: string }> {
+export function scanRawPlaceholders(
+  text: string,
+): Array<{ start: number; end: number; raw: string }> {
   const out: Array<{ start: number; end: number; raw: string }> = [];
   let from = 0;
   for (;;) {
