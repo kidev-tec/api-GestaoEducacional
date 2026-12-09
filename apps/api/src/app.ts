@@ -2929,8 +2929,11 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       try {
         // preview é TEXTO renderizado p/ o cliente decidir como exibir — nunca
         // text/html (XSS CodeQL): payload do usuário não vira HTML executável aqui.
+        // type() SÓ após resolver: se previewTemplate lançar, o catch envia JSON
+        // sem content-type text/plain pendurado (500 de serialização).
+        const rendered = await previewTemplate(opts.pool, request.tenantId, id, payload);
         reply.type("text/plain; charset=utf-8");
-        return reply.send(await previewTemplate(opts.pool, request.tenantId, id, payload));
+        return reply.send(rendered);
       } catch (e) {
         const { status } = mapTpl(e);
         return reply.status(status).send({ error: e instanceof Error ? e.message : "erro" });
