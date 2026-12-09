@@ -1361,8 +1361,9 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
               cancel: "canceled",
               send: "sent",
             } as Record<string, string>
+            // biome-ignore format: comentário v8 ignore precisa ficar adjacente à linha do branch
+            /* v8 ignore next -- defensivo: braço default só com action fora do mapa; braços cobertos */
           )[action] ?? action;
-        /* v8 ignore next -- defensivo: ?? só cai no default com action fora do mapa; braços cobertos */
         const p = await withTransaction(opts.pool, (c) =>
           /* v8 ignore next -- defensivo: writeGuard/requireAuth sempre define userId */
           transitionProposal(c, request.tenantId, id, toStatus, request.userId ?? "api", {
