@@ -1,0 +1,65 @@
+name: Bug
+description: Reporte um comportamento incorreto (não é canal de segurança — ver aviso)
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > ⚠️ **Se trata de vulnerabilidade de segurança: NÃO descreva aqui — use o canal em [SECURITY.md](https://github.com/kidev-tec/api-GestaoEducacional/blob/main/.github/SECURITY.md) (Private Vulnerability Reporting).**
+  - type: textarea
+    id: resumo
+    attributes:
+      label: Resumo
+      description: O que está errado, em 1–3 frases.
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Comportamento esperado
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Passos para reproduzir
+    validations:
+      required: true
+  - type: input
+    id: ambiente
+    attributes:
+      label: Ambiente
+      description: "Branch, commit e versão do Node (ex.: docs/three-contracts-v0.1 @ 2b7ccb0, Node 22)."
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / saída relevante
+      description: Sem dados sensíveis (tokens, credenciais, PII).
+  - type: dropdown
+    id: severidade
+    attributes:
+      label: Severidade
+      options:
+        - P0
+        - P1
+        - P2
+        - P3
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Área
+      options:
+        - api
+        - web
+        - desktop
+        - infra
+        - outros
+    validations:
+      required: true
+  - type: input
+    id: refs
+    attributes:
+      label: Referências
+      description: Card ID / Spec ID / ADR relacionados.
