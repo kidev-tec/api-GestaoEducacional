@@ -37,6 +37,7 @@ const summary = {
 };
 const problems = [];
 for (const j of laneJobs) {
+  if (j.aggregator) continue; // o próprio agregador não pode exigir result de si
   const r = byJob.get(j.id);
   if (!r) {
     problems.push(`${j.id}: result ausente`);

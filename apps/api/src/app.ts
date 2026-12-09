@@ -286,17 +286,6 @@ const LOGIN_WINDOW_MS = 60_000;
 const LOGIN_ATTEMPTS_PER_WINDOW = 10;
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 
-// Escape HTML mínimo (defesa em profundidade do preview E09-02 — CodeQL XSS):
-// a resposta é text/plain, mas o conteúdo fica literal mesmo se re-rotulado.
-function escapeHtml(s: string): string {
-  return s
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
 function loginAllowed(ip: string): boolean {
   const now = Date.now();
   const current = loginAttempts.get(ip);
@@ -2938,15 +2927,11 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       const { id } = request.params as { id: string };
       const { payload } = request.body as { payload: Record<string, unknown> };
       try {
-        // preview é TEXTO renderizado p/ o cliente decidir como exibir — nunca
-        // text/html (XSS CodeQL): payload do usuário não vira HTML executável aqui.
-        // Escape HTML adicional: mesmo que um consumidor rotule a resposta como
-        // text/html, o conteúdo permanece literal (defesa em profundidade).
-        // type() SÓ após resolver: se previewTemplate lançar, o catch envia JSON
-        // sem content-type text/plain pendurado (500 de serialização).
+        // preview em JSON (application/json): serialização nativa do Fastify —
+        // payload do usuário nunca vira corpo text/html (XSS CodeQL); consumidor
+        // decide como exibir o texto.
         const rendered = await previewTemplate(opts.pool, request.tenantId, id, payload);
-        reply.type("text/plain; charset=utf-8");
-        return reply.send(escapeHtml(rendered));
+        return reply.send({ preview: rendered });
       } catch (e) {
         const { status } = mapTpl(e);
         return reply.status(status).send({ error: e instanceof Error ? e.message : "erro" });
