@@ -1360,12 +1360,9 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
               reject: "rejected",
               cancel: "canceled",
               send: "sent",
-            } as Record<
-              string,
-              string
-            >
-            /* v8 ignore next -- defensivo: ?? só cai no default com action fora do mapa; braços cobertos */
+            } as Record<string, string>
           )[action] ?? action;
+        /* v8 ignore next -- defensivo: ?? só cai no default com action fora do mapa; braços cobertos */
         const p = await withTransaction(opts.pool, (c) =>
           /* v8 ignore next -- defensivo: writeGuard/requireAuth sempre define userId */
           transitionProposal(c, request.tenantId, id, toStatus, request.userId ?? "api", {

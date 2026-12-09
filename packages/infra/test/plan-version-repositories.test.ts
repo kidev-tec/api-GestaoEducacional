@@ -566,7 +566,7 @@ describe("createPlanVersion — concorrência 23505 (endurecimento R2)", () => {
     };
     const { PlanVersionConflictError } = await import("../src/plan-version-repositories.js");
     const input = {
-      key: "k" + Math.random().toString(36).slice(2, 6),
+      key: `k${Math.random().toString(36).slice(2, 6)}`,
       name: "N",
       planType: "STANDARD",
       billingPeriod: "MONTHLY",
@@ -589,7 +589,7 @@ describe("createPlanVersion — INSERT sem rows (defensivo)", () => {
     };
     const { PlanVersionConflictError } = await import("../src/plan-version-repositories.js");
     const input = {
-      key: "k" + Math.random().toString(36).slice(2, 6),
+      key: `k${Math.random().toString(36).slice(2, 6)}`,
       name: "N",
       planType: "STANDARD",
       billingPeriod: "MONTHLY",
@@ -613,7 +613,7 @@ describe("createPlanVersion — erro não-23505 (rethrow intacto)", () => {
       }),
     };
     const input = {
-      key: "k" + Math.random().toString(36).slice(2, 6),
+      key: `k${Math.random().toString(36).slice(2, 6)}`,
       name: "N",
       planType: "STANDARD",
       billingPeriod: "MONTHLY",
