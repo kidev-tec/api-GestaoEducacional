@@ -56,6 +56,12 @@ export async function createRoom(
     tenantId,
   ]);
   if (!u.rowCount) throw new NotFoundError("unidade não encontrada");
+  // UNIQUE(tenant_id, unit_id, name): pre-check evita 23505 vazando como 500
+  const dupRoom = await c.query(
+    "SELECT 1 FROM rooms WHERE tenant_id = $1 AND unit_id = $2 AND name = $3",
+    [tenantId, input.unitId, input.name],
+  );
+  if (dupRoom.rowCount) throw new ConflictError("sala com este nome já existe na unidade");
   const r = await c.query(
     "INSERT INTO rooms (id, tenant_id, unit_id, name, capacity) VALUES ($1,$2,$3,$4,$5) RETURNING id, tenant_id, unit_id, name, capacity",
     [randomUUID(), tenantId, input.unitId, input.name, input.capacity],
@@ -84,6 +90,15 @@ export async function updateRoom(
     tenantId,
   ]);
   if (!cur.rowCount) throw new NotFoundError("sala não encontrada");
+  if (patch.name != null) {
+    // pre-check de conflito (BUG R4): UPDATE com nome duplicado estourava 23505
+    // NÃO mapeado → 500 na rota. Traduz aqui para erro de domínio.
+    const dup = await c.query(
+      "SELECT 1 FROM rooms WHERE tenant_id = $1 AND unit_id = (SELECT unit_id FROM rooms WHERE id = $2) AND name = $3 AND id <> $2",
+      [tenantId, roomId, patch.name],
+    );
+    if (dup.rowCount) throw new ScheduleRuleError("nome de sala já existe na unidade");
+  }
   const r = await c.query(
     "UPDATE rooms SET name = COALESCE($3, name), capacity = COALESCE($4, capacity) WHERE id = $1 AND tenant_id = $2 RETURNING id, tenant_id, unit_id, name, capacity",
     [roomId, tenantId, patch.name ?? null, patch.capacity ?? null],

@@ -38,6 +38,12 @@ export async function createCourse(
   input: { name: string },
 ): Promise<Course> {
   if (!input.name?.trim()) throw new ClassRuleError("name required");
+  // UNIQUE(tenant_id, name): pre-check evita 23505 vazando como 500
+  const dup = await c.query("SELECT 1 FROM courses WHERE tenant_id = $1 AND name = $2", [
+    tenantId,
+    input.name,
+  ]);
+  if (dup.rowCount) throw new ConflictError("curso com este nome já existe");
   const r = await c.query(
     "INSERT INTO courses (id, tenant_id, name) VALUES ($1,$2,$3) RETURNING id, tenant_id, name, active",
     [randomUUID(), tenantId, input.name],
@@ -124,6 +130,17 @@ export async function createClass(
 ): Promise<ClassEntity> {
   if (!Number.isInteger(input.capacity) || input.capacity <= 0)
     throw new ClassRuleError("capacity deve ser inteiro > 0");
+  // FKs compostas: pre-check devolve 404 em vez de 23503/500
+  const course = await c.query("SELECT 1 FROM courses WHERE id = $1 AND tenant_id = $2", [
+    input.courseId,
+    tenantId,
+  ]);
+  if (!course.rowCount) throw new NotFoundError("curso não encontrado");
+  const unit = await c.query("SELECT 1 FROM units WHERE id = $1 AND tenant_id = $2", [
+    input.unitId,
+    tenantId,
+  ]);
+  if (!unit.rowCount) throw new NotFoundError("unidade não encontrada");
   const r = await c.query(
     `INSERT INTO classes (id, tenant_id, course_id, unit_id, name, capacity) VALUES ($1,$2,$3,$4,$5,$6)
      RETURNING id, tenant_id, course_id, unit_id, name, capacity, status`,

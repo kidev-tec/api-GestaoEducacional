@@ -6,11 +6,13 @@ import { randomUUID } from "node:crypto";
 import { NotFoundError } from "./people-repositories.js";
 
 export class ReminderRuleError extends Error {}
+export class ReminderConflictError extends Error {}
 type Pg = import("pg").Pool | import("pg").PoolClient;
 type PoolClient = import("pg").PoolClient;
 
 export function mapReminderError(e: unknown): { status: number } {
   if (e instanceof ReminderRuleError) return { status: 422 };
+  if (e instanceof ReminderConflictError) return { status: 409 };
   if (e instanceof NotFoundError) return { status: 404 };
   return { status: 500 };
 }
@@ -64,6 +66,12 @@ export async function createPolicy(
   if (!input.name?.trim()) throw new ReminderRuleError("name required");
   if (input.kind !== "TASK_DUE" && input.kind !== "FOLLOWUP")
     throw new ReminderRuleError("kind inválido");
+  // UNIQUE(tenant_id, name): pre-check evita 23505 vazando como 500
+  const dup = await c.query(
+    "SELECT 1 FROM reminder_policies WHERE tenant_id = $1 AND name = $2",
+    [tenantId, input.name],
+  );
+  if (dup.rowCount) throw new ReminderConflictError("política com este nome já existe");
   const r = await c.query(
     `INSERT INTO reminder_policies (id, tenant_id, name, kind, offset_minutes, channel, max_per_day)
      VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, tenant_id, name, enabled, kind, offset_minutes, channel, max_per_day`,

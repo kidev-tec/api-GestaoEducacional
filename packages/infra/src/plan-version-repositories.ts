@@ -121,23 +121,30 @@ export async function createPlanVersion(
   );
   const version = num(next.rows[0]?.v);
 
-  const ins = await db.query(
-    `INSERT INTO plan_versions (key, version, name, plan_type, billing_period, unit_price_cents, seat_price_cents, min_units, max_units, trial_days, notes)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
-    [
-      input.key,
-      version,
-      input.name,
-      input.planType,
-      input.billingPeriod,
-      input.unitPriceCents,
-      input.seatPriceCents ?? null,
-      minUnits,
-      input.maxUnits ?? null,
-      input.trialDays ?? 0,
-      input.notes ?? null,
-    ],
-  );
+  const ins = await db
+    .query(
+      `INSERT INTO plan_versions (key, version, name, plan_type, billing_period, unit_price_cents, seat_price_cents, min_units, max_units, trial_days, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
+      [
+        input.key,
+        version,
+        input.name,
+        input.planType,
+        input.billingPeriod,
+        input.unitPriceCents,
+        input.seatPriceCents ?? null,
+        minUnits,
+        input.maxUnits ?? null,
+        input.trialDays ?? 0,
+        input.notes ?? null,
+      ],
+    )
+    .catch((e: unknown) => {
+      // UNIQUE(key, version) em criação concorrente → conflito de domínio, não 500
+      if ((e as { code?: string }).code === "23505")
+        throw new PlanVersionConflictError("conflito de versão: chave/versão já existente");
+      throw e;
+    });
   if (ins.rows.length === 0)
     throw new PlanVersionConflictError(`versão ${version} já existe para ${input.key}`);
   const plan = toPlanVersion(ins.rows[0]!);
