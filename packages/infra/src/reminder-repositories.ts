@@ -67,10 +67,10 @@ export async function createPolicy(
   if (input.kind !== "TASK_DUE" && input.kind !== "FOLLOWUP")
     throw new ReminderRuleError("kind inválido");
   // UNIQUE(tenant_id, name): pre-check evita 23505 vazando como 500
-  const dup = await c.query(
-    "SELECT 1 FROM reminder_policies WHERE tenant_id = $1 AND name = $2",
-    [tenantId, input.name],
-  );
+  const dup = await c.query("SELECT 1 FROM reminder_policies WHERE tenant_id = $1 AND name = $2", [
+    tenantId,
+    input.name,
+  ]);
   if (dup.rowCount) throw new ReminderConflictError("política com este nome já existe");
   const r = await c.query(
     `INSERT INTO reminder_policies (id, tenant_id, name, kind, offset_minutes, channel, max_per_day)

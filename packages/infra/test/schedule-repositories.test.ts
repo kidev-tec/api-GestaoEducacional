@@ -3,6 +3,7 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import {
+  ConflictError,
   ScheduleRuleError,
   createRoom,
   listRooms,
@@ -535,5 +536,24 @@ describe("list/trilha/map", () => {
     const { ConflictError } = await import("../src/schedule-repositories.js");
     expect(mapScheduleError(new ConflictError("x")).status).toBe(409);
     expect(mapScheduleError(new Error("x")).status).toBe(500);
+  });
+});
+
+describe("endurecimento R4 — duplicatas de nome de sala", () => {
+  it("createRoom duplicada → ConflictError; updateRoom duplicada → ScheduleRuleError", async () => {
+    const { client: cc } = fakeClient((q) => {
+      if (q.text.includes("SELECT id FROM units")) return [{ id: "u1" }];
+      if (q.text.includes("SELECT 1 FROM rooms")) return [{ 1: 1 }];
+      return [];
+    });
+    await expect(createRoom(cc, "T", { unitId: "u1", name: "Sala", capacity: 10 })).rejects.toThrow(
+      ConflictError,
+    );
+    const { client: cu } = fakeClient((q) => {
+      if (q.text.includes("SELECT 1 FROM rooms")) return [{ 1: 1 }]; // conflito no pre-check
+      if (q.text.includes("FROM rooms WHERE id =")) return [{ id: "r1" }];
+      return [];
+    });
+    await expect(updateRoom(cu, "T", "r1", { name: "Sala" })).rejects.toThrow(ScheduleRuleError);
   });
 });

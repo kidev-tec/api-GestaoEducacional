@@ -330,3 +330,29 @@ describe("mapClassError", () => {
     expect(mapClassError(new Error("x")).status).toBe(500);
   });
 });
+
+describe("pre-checks de conflito/FK (endurecimento R2)", () => {
+  it("createCourse nome duplicado → ConflictError (23505 não vaza 500)", async () => {
+    const { client } = fakeClient((q) =>
+      q.text.includes("SELECT 1 FROM courses WHERE") ? [{ "?column?": 1 }] : [],
+    );
+    await expect(createCourse(client, "T", { name: "dup" })).rejects.toThrow(ConflictError);
+  });
+  it("addClass curso inexistente → NotFoundError 404", async () => {
+    const { client } = fakeClient((q) =>
+      q.text.includes("SELECT 1 FROM courses WHERE") ? [] : [],
+    );
+    await expect(
+      createClass(client, "T", { courseId: "zz", unitId: "u1", name: "A1", capacity: 30 }),
+    ).rejects.toThrow(NotFoundError);
+  });
+  it("addClass unidade inexistente → NotFoundError 404", async () => {
+    const { client } = fakeClient((q) => {
+      if (q.text.includes("SELECT 1 FROM courses WHERE")) return [{ "?column?": 1 }];
+      return []; // units check vazio
+    });
+    await expect(
+      createClass(client, "T", { courseId: "c1", unitId: "zz", name: "A1", capacity: 30 }),
+    ).rejects.toThrow(NotFoundError);
+  });
+});

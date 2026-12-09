@@ -315,3 +315,16 @@ describe("listReminders / mapReminderError", () => {
     expect(mapReminderError(new Error("x")).status).toBe(500);
   });
 });
+
+describe("endurecimento R2 — duplicata e mapa", () => {
+  it("createPolicy nome duplicado → ReminderConflictError 409", async () => {
+    const { client } = fakeClient((q) =>
+      q.text.includes("SELECT 1 FROM reminder_policies") ? [{ 1: 1 }] : [],
+    );
+    const { ReminderConflictError } = await import("../src/reminder-repositories.js");
+    await expect(createPolicy(client, "T", { name: "dup", kind: "TASK_DUE" })).rejects.toThrow(
+      ReminderConflictError,
+    );
+    expect(mapReminderError(new ReminderConflictError("x")).status).toBe(409);
+  });
+});

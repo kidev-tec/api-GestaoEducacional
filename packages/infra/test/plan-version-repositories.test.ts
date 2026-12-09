@@ -553,3 +553,73 @@ describe("branches residuais plan-version", () => {
     expect(ins.values[4]).toBeNull();
   });
 });
+
+describe("createPlanVersion — concorrência 23505 (endurecimento R2)", () => {
+  it("INSERT colide no UNIQUE → PlanVersionConflictError (nunca 500)", async () => {
+    const db: unknown = {
+      query: vi.fn(async (sql: string) => {
+        if (/INSERT INTO plan_versions/.test(sql))
+          throw Object.assign(new Error("dup key"), { code: "23505" });
+        if (/MAX\(version\)/.test(sql)) return { rows: [{ v: 1 }] };
+        return { rows: [] };
+      }),
+    };
+    const { PlanVersionConflictError } = await import("../src/plan-version-repositories.js");
+    const input = {
+      key: "k" + Math.random().toString(36).slice(2, 6),
+      name: "N",
+      planType: "STANDARD",
+      billingPeriod: "MONTHLY",
+      unitPriceCents: 1,
+      limits: [],
+    };
+    await expect(createPlanVersion(db as never, input as never)).rejects.toThrow(
+      PlanVersionConflictError,
+    );
+  });
+});
+
+describe("createPlanVersion — INSERT sem rows (defensivo)", () => {
+  it("RETURNING vazio → PlanVersionConflictError", async () => {
+    const db: unknown = {
+      query: vi.fn(async (sql: string) => {
+        if (/MAX\(version\)/.test(sql)) return { rows: [{ v: 1 }] };
+        return { rows: [] }; // INSERT ... RETURNING vazio
+      }),
+    };
+    const { PlanVersionConflictError } = await import("../src/plan-version-repositories.js");
+    const input = {
+      key: "k" + Math.random().toString(36).slice(2, 6),
+      name: "N",
+      planType: "STANDARD",
+      billingPeriod: "MONTHLY",
+      unitPriceCents: 1,
+      limits: [],
+    };
+    await expect(createPlanVersion(db as never, input as never)).rejects.toThrow(
+      PlanVersionConflictError,
+    );
+  });
+});
+
+describe("createPlanVersion — erro não-23505 (rethrow intacto)", () => {
+  it("INSERT falha com outro código → erro original propaga", async () => {
+    const boom = Object.assign(new Error("conexao caiu"), { code: "08006" });
+    const db: unknown = {
+      query: vi.fn(async (sql: string) => {
+        if (/INSERT INTO plan_versions/.test(sql)) throw boom;
+        if (/MAX\(version\)/.test(sql)) return { rows: [{ v: 1 }] };
+        return { rows: [] };
+      }),
+    };
+    const input = {
+      key: "k" + Math.random().toString(36).slice(2, 6),
+      name: "N",
+      planType: "STANDARD",
+      billingPeriod: "MONTHLY",
+      unitPriceCents: 1,
+      limits: [],
+    };
+    await expect(createPlanVersion(db as never, input as never)).rejects.toThrow("conexao caiu");
+  });
+});

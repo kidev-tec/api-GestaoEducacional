@@ -1363,8 +1363,8 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
             } as Record<
               string,
               string
-              /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
             >
+            /* v8 ignore next -- defensivo: ?? só cai no default com action fora do mapa; braços cobertos */
           )[action] ?? action;
         const p = await withTransaction(opts.pool, (c) =>
           /* v8 ignore next -- defensivo: writeGuard/requireAuth sempre define userId */
