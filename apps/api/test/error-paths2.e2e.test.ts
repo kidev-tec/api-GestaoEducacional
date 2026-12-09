@@ -24,7 +24,13 @@ async function loginAs(role: "operator" | "admin"): Promise<string> {
   const email = `cov-${role}-${crypto.randomUUID().slice(0, 8)}@test.com`;
   await db.pool.query(
     "INSERT INTO users (id, tenant_id, email, password_hash, role) VALUES ($1,$2,$3,$4,$5)",
-    [crypto.randomUUID(), "A", email, await argon.hash("correct-horse-123", { type: argon.argon2id }), role],
+    [
+      crypto.randomUUID(),
+      "A",
+      email,
+      await argon.hash("correct-horse-123", { type: argon.argon2id }),
+      role,
+    ],
   );
   const r = await app.inject({
     method: "POST",
@@ -131,7 +137,11 @@ describe("error-paths 2 — triggers de domínio", () => {
   });
 
   it("GET /v1/leads/:id/attribution — sem throw de domínio (coberto via injeção abaixo)", async () => {
-    const r = await app.inject({ method: "GET", url: `/v1/leads/${U()}/attribution`, headers: H() });
+    const r = await app.inject({
+      method: "GET",
+      url: `/v1/leads/${U()}/attribution`,
+      headers: H(),
+    });
     expect(r.statusCode).toBe(200);
     expect(Array.isArray(r.json())).toBe(true);
   });
@@ -154,7 +164,12 @@ describe("error-paths 2 — triggers de domínio", () => {
       payload: { unitId: U(), name: "Sala", capacity: 2 },
     });
     expect(r1.statusCode).toBe(404);
-    const u = await app.inject({ method: "POST", url: "/v1/units", headers: H(), payload: { name: `U-${U().slice(0, 6)}` } });
+    const u = await app.inject({
+      method: "POST",
+      url: "/v1/units",
+      headers: H(),
+      payload: { name: `U-${U().slice(0, 6)}` },
+    });
     expect(u.statusCode).toBe(201);
     const unitId = (u.json() as { id: string }).id;
     const room = { unitId, name: "Sala Cov", capacity: 2 };
@@ -194,9 +209,19 @@ describe("error-paths 2 — triggers de domínio", () => {
 
   it("POST /v1/reminder-policies duplicado → 409", async () => {
     const payload = { name: `Pol-${U().slice(0, 6)}`, kind: "TASK_DUE" };
-    const r1 = await app.inject({ method: "POST", url: "/v1/reminder-policies", headers: H(), payload });
+    const r1 = await app.inject({
+      method: "POST",
+      url: "/v1/reminder-policies",
+      headers: H(),
+      payload,
+    });
     expect(r1.statusCode).toBe(201);
-    const r2 = await app.inject({ method: "POST", url: "/v1/reminder-policies", headers: H(), payload });
+    const r2 = await app.inject({
+      method: "POST",
+      url: "/v1/reminder-policies",
+      headers: H(),
+      payload,
+    });
     expect(r2.statusCode).toBe(409);
   });
 
@@ -245,20 +270,36 @@ describe("error-paths 2 — triggers de domínio", () => {
     } as const;
 
     it("cria plano (201) e duplicata de limite → 409 (23505 mapeado)", async () => {
-      const r1 = await app.inject({ method: "POST", url: "/v1/plan-versions", headers: HA(), payload: base });
+      const r1 = await app.inject({
+        method: "POST",
+        url: "/v1/plan-versions",
+        headers: HA(),
+        payload: base,
+      });
       expect(r1.statusCode).toBe(201);
       planId = (r1.json() as { id: string }).id;
       const r2 = await app.inject({
         method: "POST",
         url: "/v1/plan-versions",
         headers: HA(),
-        payload: { ...base, limits: [{ key: "max_x", value: 1 }, { key: "max_x", value: 2 }] },
+        payload: {
+          ...base,
+          limits: [
+            { key: "max_x", value: 1 },
+            { key: "max_x", value: 2 },
+          ],
+        },
       });
       expect(r2.statusCode).toBe(409);
     });
 
     it("POST /v1/plan-versions/:id/publish inexistente → 404", async () => {
-      const r = await app.inject({ method: "POST", url: `/v1/plan-versions/${U()}/publish`, headers: HA(), payload: {} });
+      const r = await app.inject({
+        method: "POST",
+        url: `/v1/plan-versions/${U()}/publish`,
+        headers: HA(),
+        payload: {},
+      });
       expect(r.statusCode).toBe(404);
     });
 
@@ -319,19 +360,110 @@ describe("error-paths 2 — falha de infra no boundary do pg (sem mock de domín
     await db.teardown();
   });
 
-  const cases: Array<{ name: string; pattern: RegExp; message: string; method: string; url: string; payload?: unknown; admin?: boolean }> = [
-    { name: "GET /v1/finance/integrity — falha no audit insert → 500", pattern: /INSERT INTO audit_records/, message: "boom", method: "GET", url: "/v1/finance/integrity" },
-    { name: "GET /v1/leads/:id/attribution — falha na leitura → 500", pattern: /FROM lead_source_attribution/, message: "boom", method: "GET", url: `/v1/leads/${U()}/attribution` },
-    { name: "POST /v1/funnel/snapshot — falha no funil → 500", pattern: /FROM pipeline_stages/, message: "boom", method: "POST", url: "/v1/funnel/snapshot", payload: {} },
-    { name: "POST /v1/webhook-dispatch — falha no outbox → 500", pattern: /FROM outbox_events/, message: "boom", method: "POST", url: "/v1/webhook-dispatch", payload: {} },
-    { name: "POST /v1/comm-sync — falha no outbox → 500", pattern: /FROM outbox_events/, message: "boom", method: "POST", url: "/v1/comm-sync", payload: {} },
-    { name: "PUT messaging providers — falha msg /internal/ → 500 erro interno", pattern: /messaging_providers/, message: "internal failure", method: "PUT", url: "/v1/tenants/A/messaging/providers", payload: { channel: "EMAIL", providerName: "p", config: {} }, admin: true },
-    { name: "POST messaging opt-out — falha genérica → 500 erro interno", pattern: /opt_outs/, message: "boom", method: "POST", url: "/v1/tenants/A/messaging/opt-out", payload: { channel: "EMAIL", recipient: "r" } },
-    { name: "POST /v1/comm-event-defs — falha no insert → 500", pattern: /comm_event_defs/, message: "boom", method: "POST", url: "/v1/comm-event-defs", payload: { eventKey: "cov.evt", channel: "inapp", name: "n", templateBody: "b" } },
-    { name: "POST /v1/reminders/generate — falha nas policies → 500", pattern: /reminder_policies/, message: "boom", method: "POST", url: "/v1/reminders/generate", payload: {} },
-    { name: "POST /v1/reminders/dispatch — falha nos reminders → 500", pattern: /FROM reminders/, message: "boom", method: "POST", url: "/v1/reminders/dispatch", payload: {} },
-    { name: "POST /v1/holidays — falha no insert → 500", pattern: /INSERT INTO holidays/, message: "boom", method: "POST", url: "/v1/holidays", payload: { date: "2027-05-01", name: "H" } },
-    { name: "POST /v1/tuition/plans — falha no insert → 500", pattern: /INSERT INTO tuition_plans/, message: "boom", method: "POST", url: "/v1/tuition/plans", payload: { name: "T", amountCents: 100, dueDay: 5 } },
+  const cases: Array<{
+    name: string;
+    pattern: RegExp;
+    message: string;
+    method: string;
+    url: string;
+    payload?: unknown;
+    admin?: boolean;
+  }> = [
+    {
+      name: "GET /v1/finance/integrity — falha no audit insert → 500",
+      pattern: /INSERT INTO audit_records/,
+      message: "boom",
+      method: "GET",
+      url: "/v1/finance/integrity",
+    },
+    {
+      name: "GET /v1/leads/:id/attribution — falha na leitura → 500",
+      pattern: /FROM lead_source_attribution/,
+      message: "boom",
+      method: "GET",
+      url: `/v1/leads/${U()}/attribution`,
+    },
+    {
+      name: "POST /v1/funnel/snapshot — falha no funil → 500",
+      pattern: /FROM pipeline_stages/,
+      message: "boom",
+      method: "POST",
+      url: "/v1/funnel/snapshot",
+      payload: {},
+    },
+    {
+      name: "POST /v1/webhook-dispatch — falha no outbox → 500",
+      pattern: /FROM outbox_events/,
+      message: "boom",
+      method: "POST",
+      url: "/v1/webhook-dispatch",
+      payload: {},
+    },
+    {
+      name: "POST /v1/comm-sync — falha no outbox → 500",
+      pattern: /FROM outbox_events/,
+      message: "boom",
+      method: "POST",
+      url: "/v1/comm-sync",
+      payload: {},
+    },
+    {
+      name: "PUT messaging providers — falha msg /internal/ → 500 erro interno",
+      pattern: /messaging_providers/,
+      message: "internal failure",
+      method: "PUT",
+      url: "/v1/tenants/A/messaging/providers",
+      payload: { channel: "EMAIL", providerName: "p", config: {} },
+      admin: true,
+    },
+    {
+      name: "POST messaging opt-out — falha genérica → 500 erro interno",
+      pattern: /opt_outs/,
+      message: "boom",
+      method: "POST",
+      url: "/v1/tenants/A/messaging/opt-out",
+      payload: { channel: "EMAIL", recipient: "r" },
+    },
+    {
+      name: "POST /v1/comm-event-defs — falha no insert → 500",
+      pattern: /comm_event_defs/,
+      message: "boom",
+      method: "POST",
+      url: "/v1/comm-event-defs",
+      payload: { eventKey: "cov.evt", channel: "inapp", name: "n", templateBody: "b" },
+    },
+    {
+      name: "POST /v1/reminders/generate — falha nas policies → 500",
+      pattern: /reminder_policies/,
+      message: "boom",
+      method: "POST",
+      url: "/v1/reminders/generate",
+      payload: {},
+    },
+    {
+      name: "POST /v1/reminders/dispatch — falha nos reminders → 500",
+      pattern: /FROM reminders/,
+      message: "boom",
+      method: "POST",
+      url: "/v1/reminders/dispatch",
+      payload: {},
+    },
+    {
+      name: "POST /v1/holidays — falha no insert → 500",
+      pattern: /INSERT INTO holidays/,
+      message: "boom",
+      method: "POST",
+      url: "/v1/holidays",
+      payload: { date: "2027-05-01", name: "H" },
+    },
+    {
+      name: "POST /v1/tuition/plans — falha no insert → 500",
+      pattern: /INSERT INTO tuition_plans/,
+      message: "boom",
+      method: "POST",
+      url: "/v1/tuition/plans",
+      payload: { name: "T", amountCents: 100, dueDay: 5 },
+    },
   ];
 
   for (const c of cases) {

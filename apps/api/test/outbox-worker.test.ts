@@ -9,7 +9,10 @@ import type { OutboxRow } from "../../../packages/infra/src/outbox-repositories.
 describe("E03-A6 — ciclo de vida do worker (start/stop idempotente)", () => {
   it("start() liga o timer e stop() desliga; start duplo não recria interval", async () => {
     const fakeClient = { query: async () => ({ rows: [], rowCount: 0 }), release: () => {} };
-    const pool = { query: async () => ({ rows: [], rowCount: 0 }), connect: async () => fakeClient } as unknown as Pool;
+    const pool = {
+      query: async () => ({ rows: [], rowCount: 0 }),
+      connect: async () => fakeClient,
+    } as unknown as Pool;
     const w = new OutboxWorker({ pool, intervalMs: 10 });
     expect(() => {
       w.start();
@@ -23,7 +26,6 @@ describe("E03-A6 — ciclo de vida do worker (start/stop idempotente)", () => {
     }).not.toThrow();
   });
 });
-
 
 const ev = (over: Partial<OutboxRow> = {}): OutboxRow => ({
   id: "ev1",

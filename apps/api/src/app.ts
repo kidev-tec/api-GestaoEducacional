@@ -346,7 +346,7 @@ export function mapDomainError(e: unknown): { status: number; message: string } 
     )
   )
     return { status: 422, message: msg };
-      /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
+  /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
   if (/consent required for won lead/i.test(msg)) return { status: 403, message: msg };
   return { status: 500, message: "internal error" };
 }
@@ -415,7 +415,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   });
 
   app.addHook("onRequest", async (request, reply) => {
-      /* v8 ignore next -- defensivo: split sempre retorna >=1 item */
+    /* v8 ignore next -- defensivo: split sempre retorna >=1 item */
     const path = request.url.split("?")[0] ?? "";
     // Superfícies públicas: health/docs e auth. Demais rotas só via sessão.
     if (
@@ -697,7 +697,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
         "INSERT INTO audit_records (tenant_id, actor_id, action, resource_type, resource_id) VALUES ($1,$2,$3,$4,$5)",
         [
           request.tenantId,
-      /* v8 ignore next -- defensivo: user.id sempre definido pós-auth */
+          /* v8 ignore next -- defensivo: user.id sempre definido pós-auth */
           (request as AuthenticatedRequest).user.id ?? "unknown",
           "finance.integrity.run",
           "ledger",
@@ -1169,7 +1169,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
         return reply.status(201).send(task);
       } catch (e) {
         const { status } = mapTaskError(e);
-      /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
+        /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
         if (status === 500) request.log.error(e);
         return reply.status(status).send({ error: errMsg(e) });
       }
@@ -1238,15 +1238,15 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       try {
         const item = await withTransaction(opts.pool, (c) =>
           b.supersedeId
-      /* v8 ignore next -- defensivo: writeGuard/requireAuth sempre define userId */
-            ? supersedePriceItem(c, request.tenantId, b.supersedeId, b, request.userId ?? "api")
-      /* v8 ignore next -- defensivo: writeGuard/requireAuth sempre define userId */
-            : createPriceItem(c, request.tenantId, b, request.userId ?? "api"),
+            ? /* v8 ignore next -- defensivo: writeGuard/requireAuth sempre define userId */
+              supersedePriceItem(c, request.tenantId, b.supersedeId, b, request.userId ?? "api")
+            : /* v8 ignore next -- defensivo: writeGuard/requireAuth sempre define userId */
+              createPriceItem(c, request.tenantId, b, request.userId ?? "api"),
         );
         return reply.status(201).send(item);
       } catch (e) {
         const { status } = mapProposalError(e);
-      /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
+        /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
         if (status === 500) request.log.error(e);
         return reply.status(status).send({ error: errMsg(e) });
       }
@@ -1314,13 +1314,13 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       };
       try {
         const p = await withTransaction(opts.pool, (c) =>
-      /* v8 ignore next -- defensivo: writeGuard/requireAuth sempre define userId */
+          /* v8 ignore next -- defensivo: writeGuard/requireAuth sempre define userId */
           createProposal(c, request.tenantId, { ...b, actor: request.userId ?? "api" }),
         );
         return reply.status(201).send(p);
       } catch (e) {
         const { status } = mapProposalError(e);
-      /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
+        /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
         if (status === 500) request.log.error(e);
         return reply.status(status).send({ error: errMsg(e) });
       }
@@ -1353,15 +1353,23 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       const b = (request.body ?? {}) as { signedByName?: string };
       try {
         const toStatus =
-          ({ approve: "approved", accept: "accepted", reject: "rejected", cancel: "canceled", send: "sent" } as Record<
-            string,
-            string
-      /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
-          >)[action] ?? action;
+          (
+            {
+              approve: "approved",
+              accept: "accepted",
+              reject: "rejected",
+              cancel: "canceled",
+              send: "sent",
+            } as Record<
+              string,
+              string
+              /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
+            >
+          )[action] ?? action;
         const p = await withTransaction(opts.pool, (c) =>
-      /* v8 ignore next -- defensivo: writeGuard/requireAuth sempre define userId */
+          /* v8 ignore next -- defensivo: writeGuard/requireAuth sempre define userId */
           transitionProposal(c, request.tenantId, id, toStatus, request.userId ?? "api", {
-      /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
+            /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
             ...(request.userRole !== undefined ? { approverRole: request.userRole } : {}),
             ...(b.signedByName !== undefined ? { signedByName: b.signedByName } : {}),
           }),
@@ -1369,7 +1377,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
         return reply.send(p);
       } catch (e) {
         const { status } = mapProposalError(e);
-      /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
+        /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
         if (status === 500) request.log.error(e);
         return reply.status(status).send({ error: errMsg(e) });
       }
@@ -1410,13 +1418,13 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       const { id } = request.params as { id: string };
       try {
         const result = await withTransaction(opts.pool, (c) =>
-      /* v8 ignore next -- defensivo: writeGuard/requireAuth sempre define userId */
+          /* v8 ignore next -- defensivo: writeGuard/requireAuth sempre define userId */
           convertProposal(c, request.tenantId, id, request.userId ?? "api"),
         );
         return reply.status(result.idempotentReplay ? 200 : 201).send(result);
       } catch (e) {
         const { status } = mapConversionError(e);
-      /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
+        /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
         if (status === 500) request.log.error(e);
         return reply.status(status).send({ error: errMsg(e) });
       }
@@ -1459,13 +1467,13 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
           opts.pool,
           request.tenantId,
           b,
-      /* v8 ignore next -- defensivo: writeGuard/requireAuth sempre define userId */
+          /* v8 ignore next -- defensivo: writeGuard/requireAuth sempre define userId */
           request.userId ?? "api",
         );
         return reply.status(201).send(rule);
       } catch (e) {
         const { status } = mapCommissionError(e);
-      /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
+        /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
         if (status === 500) request.log.error(e);
         return reply.status(status).send({ error: errMsg(e) });
       }
@@ -1523,7 +1531,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
         return reply.send(result);
       } catch (e) {
         const { status } = mapCommissionError(e);
-      /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
+        /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
         if (status === 500) request.log.error(e);
         return reply.status(status).send({ error: errMsg(e) });
       }
@@ -1637,7 +1645,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
         return reply.status(201).send(touch);
       } catch (e) {
         const { status } = mapAnalyticsError(e);
-      /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
+        /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
         if (status === 500) request.log.error(e);
         return reply.status(status).send({ error: errMsg(e) });
       }
@@ -1905,7 +1913,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
             entity: b.entity,
             csv: b.csv,
             mapping: b.mapping,
-      /* v8 ignore next -- defensivo: userId sempre definido pós-writeGuard */
+            /* v8 ignore next -- defensivo: userId sempre definido pós-writeGuard */
             ...(createdBy ? { createdBy } : {}),
           }),
         );
@@ -2213,7 +2221,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     if (e instanceof PlanVersionConflictError)
       /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
       return { status: 409, message: e.message };
-      /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
+    /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
     const msg = e instanceof Error ? e.message : "internal error";
     return {
       status: 500,
@@ -2431,9 +2439,9 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     if (e instanceof TrialRuleError) return { status: 422, message: e.message };
     if (e instanceof TransitionRuleError) return { status: 422, message: e.message };
     if (e instanceof STNotFoundError) return { status: 404, message: e.message };
-      /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
+    /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
     if (e instanceof SubscriptionNotFoundError) return { status: 404, message: e.message };
-      /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
+    /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
     return {
       /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
       status: 500,
@@ -2465,7 +2473,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
           createTrial(c, {
             name: b.name,
             planVersionId: b.planVersionId,
-      /* v8 ignore next -- defensivo: userId sempre definido pós-auth */
+            /* v8 ignore next -- defensivo: userId sempre definido pós-auth */
             ...(request.userId ? { actorUserId: request.userId } : {}),
           }),
         );
@@ -2508,9 +2516,9 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
           transitionSubscription(c, p.id, {
             planVersionId: b.planVersionId,
             mode: b.mode,
-      /* v8 ignore next -- defensivo: userId sempre definido pós-auth */
+            /* v8 ignore next -- defensivo: userId sempre definido pós-auth */
             ...(request.userId ? { actorUserId: request.userId } : {}),
-      /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
+            /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
             ...(b.notes !== undefined ? { notes: b.notes } : {}),
           }),
         );
@@ -3042,7 +3050,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       const { id } = request.params as { id: string };
       const b = request.body as { name?: string; capacity?: number };
       try {
-      /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
+        /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
         return reply.send(await updateRoom(opts.pool, request.tenantId, id, b));
       } catch (e) {
         const { status } = mapSched(e);
@@ -3090,7 +3098,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     async (request, reply) => {
       const { id } = request.params as { id: string };
       try {
-      /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
+        /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
         return reply.send(await removeHoliday(opts.pool, request.tenantId, id));
       } catch (e) {
         const { status } = mapSched(e);
@@ -3171,7 +3179,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     async (request, reply) => {
       const { id, schedId } = request.params as { id: string; schedId: string };
       try {
-      /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
+        /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
         return reply.send(await removeSchedule(opts.pool, request.tenantId, id, schedId));
       } catch (e) {
         const { status } = mapSched(e);
@@ -3382,7 +3390,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       const { id } = request.params as { id: string };
       const b = request.body as { enabled?: boolean; events?: string[]; url?: string };
       try {
-      /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
+        /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
         return reply.send(await updateEndpoint(opts.pool, request.tenantId, id, b));
       } catch (e) {
         const { status } = mapWh(e);
@@ -3597,9 +3605,9 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
           enqueueMessage(c, request.tenantId, {
             eventKey: b.eventKey,
             channel: b.channel,
-      /* v8 ignore next -- defensivo: schema exige body object; nullish inatingível */
+            /* v8 ignore next -- defensivo: schema exige body object; nullish inatingível */
             payload: b.payload ?? {},
-      /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
+            /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
             ...(b.recipientUserId != null ? { recipientUserId: b.recipientUserId } : {}),
             ...(b.leadId != null ? { leadId: b.leadId } : {}),
           }),
@@ -3933,7 +3941,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       const { id } = request.params as { id: string };
       const b = request.body as { name?: string; priceCents?: number; active?: boolean };
       try {
-      /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
+        /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
         return reply.send(await updateOffer(opts.pool, request.tenantId, id, b));
       } catch (e) {
         const { status } = mapCls(e);
@@ -4006,7 +4014,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
         return reply.send(p);
       } catch (e) {
         const { status } = mapReminderError(e);
-      /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
+        /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
         if (status === 500) request.log.error(e);
         return reply.status(status).send({ error: errMsg(e) });
       }
@@ -4031,7 +4039,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
         return reply.send(r);
       } catch (e) {
         const { status } = mapReminderError(e);
-      /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
+        /* v8 ignore next -- defensivo: só dispara em erro NÃO mapeado (=bug real); braço do log */
         if (status === 500) request.log.error(e);
         return reply.status(status).send({ error: errMsg(e) });
       }
@@ -4407,7 +4415,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
             planId: body.planId,
             studentId: body.studentId,
             reference: body.reference,
-      /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
+            /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
             ...(body.dueDate !== undefined && { dueDate: body.dueDate }),
           }),
         );

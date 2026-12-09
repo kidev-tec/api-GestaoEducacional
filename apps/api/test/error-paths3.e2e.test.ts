@@ -21,7 +21,13 @@ async function login(role: "operator" | "admin") {
   const email = `adv3-${role}-${crypto.randomUUID().slice(0, 8)}@test.com`;
   await db.pool.query(
     "INSERT INTO users (id, tenant_id, email, password_hash, role) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
-    [crypto.randomUUID(), "A", email, await argon.hash("correct-horse-123", { type: argon.argon2id }), role],
+    [
+      crypto.randomUUID(),
+      "A",
+      email,
+      await argon.hash("correct-horse-123", { type: argon.argon2id }),
+      role,
+    ],
   );
   const r = await app.inject({
     method: "POST",
@@ -48,11 +54,23 @@ describe("E2E adversarial ronda 3", () => {
   });
 
   const crossTenant: Array<{ m: string; u: string; b?: Record<string, unknown> }> = [
-    { m: "POST", u: "/v1/tenants/B/subscription/transition", b: { planVersionId: crypto.randomUUID(), mode: "TRIAL" } },
+    {
+      m: "POST",
+      u: "/v1/tenants/B/subscription/transition",
+      b: { planVersionId: crypto.randomUUID(), mode: "TRIAL" },
+    },
     { m: "GET", u: "/v1/tenants/B/subscription/transitions" },
     { m: "GET", u: "/v1/tenants/B/export" },
-    { m: "POST", u: "/v1/tenants/B/messaging/endpoints", b: { channel: "EMAIL", providerName: "x", config: {} } },
-    { m: "POST", u: "/v1/tenants/B/messaging/opt-out", b: { channel: "EMAIL", recipient: "x@y.com" } },
+    {
+      m: "POST",
+      u: "/v1/tenants/B/messaging/endpoints",
+      b: { channel: "EMAIL", providerName: "x", config: {} },
+    },
+    {
+      m: "POST",
+      u: "/v1/tenants/B/messaging/opt-out",
+      b: { channel: "EMAIL", recipient: "x@y.com" },
+    },
   ];
   for (const c of crossTenant) {
     it(`${c.m} ${c.u} (tenant B logado como A) → 404`, async () => {
@@ -88,7 +106,12 @@ describe("E2E adversarial ronda 3", () => {
          VALUES ($1, 1, 'Concorrente', 'STANDARD', 'MONTHLY', 1)`,
         [key],
       );
-      const pending = app.inject({ method: "POST", url: "/v1/plan-versions", headers: H(), payload: body });
+      const pending = app.inject({
+        method: "POST",
+        url: "/v1/plan-versions",
+        headers: H(),
+        payload: body,
+      });
       await new Promise((r) => setTimeout(r, 400)); // deixa o INSERT do POST bloquear
       await client.query("COMMIT");
       const r2 = await pending;

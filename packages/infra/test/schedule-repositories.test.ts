@@ -359,6 +359,7 @@ describe("branches finais schedule", () => {
       addSchedule(c0, "T", { classId: "k", weekday: 1, startMinute: 0, endMinute: 1441 }),
     ).rejects.toThrow(ScheduleRuleError);
     const { client: c1 } = fakeClient((q) => {
+      if (q.text.includes("SELECT 1 FROM rooms")) return []; // pre-check dup (R4): sem conflito
       if (q.text.includes("FROM rooms WHERE id =")) return [{ id: "r1" }];
       if (q.text.includes("UPDATE rooms")) return [{ ...ROOM, name: "Sala Nova" }];
       return [];

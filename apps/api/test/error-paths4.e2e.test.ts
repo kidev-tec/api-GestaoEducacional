@@ -16,7 +16,13 @@ async function login(role: "operator" | "admin" = "admin") {
   const email = `adv4-${role}-${crypto.randomUUID().slice(0, 8)}@test.com`;
   await db.pool.query(
     "INSERT INTO users (id, tenant_id, email, password_hash, role) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",
-    [crypto.randomUUID(), "A", email, await argon.hash("correct-horse-123", { type: argon.argon2id }), role],
+    [
+      crypto.randomUUID(),
+      "A",
+      email,
+      await argon.hash("correct-horse-123", { type: argon.argon2id }),
+      role,
+    ],
   );
   const r = await app.inject({
     method: "POST",
@@ -65,7 +71,11 @@ describe("E2E adversarial ronda 4", () => {
   it("cross-tenant GET/DELETE /v1/tenants/B/subscription → 404", async () => {
     const g = await app.inject({ method: "GET", url: "/v1/tenants/B/subscription", headers: H() });
     expect(g.statusCode).toBe(404);
-    const d = await app.inject({ method: "DELETE", url: "/v1/tenants/B/subscription", headers: H() });
+    const d = await app.inject({
+      method: "DELETE",
+      url: "/v1/tenants/B/subscription",
+      headers: H(),
+    });
     expect(d.statusCode).toBe(404);
   });
 
