@@ -12,6 +12,7 @@
     "@erp/education": "*",
     "@erp/infra": "*",
     "@fastify/cors": "^11.4.1",
+    "@fastify/rate-limit": "^10.3.0",
     "@fastify/swagger": "^9.4.0",
     "@scalar/fastify-api-reference": "^1.77.0",
     "argon2": "^0.45.2",

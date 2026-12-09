@@ -160,4 +160,33 @@ describe("E11-01 métricas", () => {
     const nf = await app.inject({ method: "GET", url: "/v1/metrics/zzz", headers: H() });
     expect(nf.statusCode).toBe(404);
   });
+
+  it("tenant isolation: segundo tenant (B) não vê snapshots nem métricas do tenant A", async () => {
+    const tokenB = await login("e1101-b@test.com", "B");
+    const HB = () => ({ authorization: `Bearer ${tokenB}` });
+    // snapshots de A (tenant A computou revenue_month antes) → lista vazia p/ B
+    const snapsB = await app.inject({
+      method: "GET",
+      url: "/v1/metrics/revenue_month/snapshots?from=2026-11-01&to=2026-11-30",
+      headers: HB(),
+    });
+    expect(snapsB.statusCode).toBe(200);
+    expect(snapsB.json() as unknown[]).toHaveLength(0);
+    // compute como B não cria nem vaza snapshots de A: valor de B independente
+    const compB = await app.inject({
+      method: "POST",
+      url: "/v1/metrics/revenue_month/compute",
+      headers: HB(),
+      payload: { from: "2026-11-01", to: "2026-11-30" },
+    });
+    expect(compB.statusCode).toBe(422); // métrica inativa (desativada no teste anterior)
+    // snapshots de A continuam existindo p/ A (não foram corrompidos pelo acesso de B)
+    const snapsA = await app.inject({
+      method: "GET",
+      url: "/v1/metrics/revenue_month/snapshots?from=2026-11-01&to=2026-11-30",
+      headers: H(),
+    });
+    expect(snapsA.statusCode).toBe(200);
+    expect(snapsA.json() as unknown[]).toHaveLength(1);
+  });
 });

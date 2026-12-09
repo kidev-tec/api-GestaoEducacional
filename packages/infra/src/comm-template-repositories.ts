@@ -15,11 +15,28 @@ export function mapTemplateError(e: unknown): { status: number } {
 }
 
 // ── R1: placeholders ──
-const PLACEHOLDER_RE = /\{\{\s*([a-zA-Z0-9_]*)\s*\}\}/g;
+// Sem regex polinomial (CodeQL ReDoS): scan linear por indexOf.
+// Um "raw" é o conteúdo entre {{ e }}; "name" é o raw aparado (trim).
 const PLACEHOLDER_NAME_RE = /^[a-z_][a-z0-9_]*$/;
 
+export function scanRawPlaceholders(text: string): Array<{ start: number; end: number; raw: string }> {
+  const out: Array<{ start: number; end: number; raw: string }> = [];
+  let from = 0;
+  for (;;) {
+    const i = text.indexOf("{{", from);
+    if (i < 0) break;
+    const j = text.indexOf("}}", i + 2);
+    if (j < 0) break;
+    out.push({ start: i, end: j + 2, raw: text.slice(i + 2, j) });
+    from = j + 2;
+  }
+  return out;
+}
+
 function extractPlaceholders(text: string): string[] {
-  return [...text.matchAll(PLACEHOLDER_RE)].map((m) => m[1]!);
+  return scanRawPlaceholders(text)
+    .map((p) => p.raw.trim())
+    .filter((name) => PLACEHOLDER_NAME_RE.test(name));
 }
 
 function validatePlaceholders(
@@ -29,10 +46,9 @@ function validatePlaceholders(
 ): void {
   // qualquer {{...}} deve ser um placeholder bem-formado
   for (const text of [body, subject]) {
-    for (const m of text.matchAll(/\{\{[^}]*\}\}/g)) {
-      const inner = m[0].slice(2, -2).trim();
-      if (!PLACEHOLDER_NAME_RE.test(inner))
-        throw new TemplateRuleError(`placeholder inválido: ${m[0]}`);
+    for (const p of scanRawPlaceholders(text)) {
+      if (!PLACEHOLDER_NAME_RE.test(p.raw.trim()))
+        throw new TemplateRuleError(`placeholder inválido: {{${p.raw}}}`);
     }
   }
   for (const raw of [...extractPlaceholders(body), ...extractPlaceholders(subject)]) {
@@ -60,11 +76,20 @@ function assertNoPii(...texts: string[]): void {
 }
 
 // ── R6: render ──
+// Sem regex (CodeQL ReDoS): substituição linear via scan; ocorrências malformadas
+// (que a validação de create já rejeita) passam literal, como no comportamento antigo.
 export function resolveTemplate(template: string, payload: Record<string, unknown>): string {
-  return template.replace(PLACEHOLDER_RE, (_all, name: string) => {
+  const parts = scanRawPlaceholders(template);
+  let out = "";
+  let cursor = 0;
+  for (const p of parts) {
+    const name = p.raw.trim();
+    if (!PLACEHOLDER_NAME_RE.test(name)) continue;
     if (!(name in payload)) throw new TemplateRuleError(`variável ausente no payload: ${name}`);
-    return String(payload[name]);
-  });
+    out += template.slice(cursor, p.start) + String(payload[name]);
+    cursor = p.end;
+  }
+  return out + template.slice(cursor);
 }
 
 export type CommTemplate = {

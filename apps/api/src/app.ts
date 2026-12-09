@@ -7,6 +7,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import fastifySwagger from "@fastify/swagger";
 import fastifyApiReference from "@scalar/fastify-api-reference";
 import cors from "@fastify/cors";
+import rateLimit from "@fastify/rate-limit";
 import type { Pool } from "pg";
 import {
   recordAttendance,
@@ -347,6 +348,14 @@ export function mapDomainError(e: unknown): { status: number; message: string } 
 
 export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 3 * 1024 * 1024 });
+
+  // Rate limiting global (CodeQL js/rate-limit): teto alto por janela para não
+  // limitar testes (cada suíte e2e sobe app próprio); protege produção.
+  await app.register(rateLimit, {
+    global: true,
+    max: 1000,
+    timeWindow: "1 minute",
+  });
 
   await app.register(cors, {
     origin: opts.corsOrigins ?? ["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -2918,6 +2927,9 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       const { id } = request.params as { id: string };
       const { payload } = request.body as { payload: Record<string, unknown> };
       try {
+        // preview é TEXTO renderizado p/ o cliente decidir como exibir — nunca
+        // text/html (XSS CodeQL): payload do usuário não vira HTML executável aqui.
+        reply.type("text/plain; charset=utf-8");
         return reply.send(await previewTemplate(opts.pool, request.tenantId, id, payload));
       } catch (e) {
         const { status } = mapTpl(e);

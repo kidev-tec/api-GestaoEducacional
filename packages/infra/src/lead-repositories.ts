@@ -52,7 +52,19 @@ const toRow = (r: DbLead): LeadRow => ({
   createdAt: r.created_at,
 });
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_MAX = 254; // RFC 5321 — bound antes da validação (ReDoS CodeQL)
+
+// Validação linear sem regex polinomial (CodeQL ReDoS): exatamente um '@',
+// domínio com '.', sem espaços, tamanho limitado.
+function isEmail(v: string): boolean {
+  if (v.length === 0 || v.length > EMAIL_MAX) return false;
+  const at = v.indexOf("@");
+  if (at <= 0 || at !== v.lastIndexOf("@")) return false;
+  const domain = v.slice(at + 1);
+  const dot = domain.indexOf(".");
+  if (dot <= 0 || dot === domain.length - 1) return false;
+  return !/\s/.test(v);
+}
 const ADJACENT: Record<LeadStage, LeadStage[]> = {
   NEW: ["CONTACTED"],
   CONTACTED: ["QUALIFIED"],
@@ -76,7 +88,7 @@ export async function createLead(
   input: CreateLeadInput,
 ): Promise<LeadRow> {
   if (!input.name?.trim()) throw new LeadRuleError("name is required");
-  if (!EMAIL_RE.test(input.email ?? "")) throw new LeadRuleError("valid email is required");
+  if (!isEmail(input.email ?? "")) throw new LeadRuleError("valid email is required");
   if (!LEAD_SOURCES.includes(input.source)) throw new LeadRuleError("invalid lead source");
   if (input.phone !== undefined && input.phone !== null && input.phone.length > 20)
     throw new LeadRuleError("phone too long");
