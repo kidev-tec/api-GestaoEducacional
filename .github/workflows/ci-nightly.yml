@@ -9,6 +9,10 @@ on:
 
 permissions: {}
 
+# Req 23: report-result.mjs grava o SHA do head do PR (não do merge-ref)
+env:
+  PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
 concurrency:
   group: ci-nightly
   cancel-in-progress: false

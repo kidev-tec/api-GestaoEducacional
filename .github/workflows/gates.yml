@@ -4,6 +4,9 @@ on:
     branches: [main, staging, staging-local, 'feat/**']
   pull_request:
     branches: [main, staging, staging-local]
+
+permissions: {} # D-4: default deny (legado agora alinhado às lanes ci-*)
+
 jobs:
   gates:
     runs-on: ubuntu-latest

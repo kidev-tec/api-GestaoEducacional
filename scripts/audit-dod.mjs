@@ -39,16 +39,34 @@ if (full) {
     { cwd: ROOT, shell: true, encoding: "utf8" },
   );
   const out = r.stdout + r.stderr;
-  const line = out.split("\n").find((l) => l.includes("All files"));
+  const lines = out.split("\n");
+  const line = lines.find((l) => l.includes("All files"));
   const allPct = line
     ? line
         .split("|")
         .slice(1, 5)
         .map((c) => Number(c.trim()))
     : [];
-  if (r.status === 0 && allPct.length >= 4 && allPct.every((p) => p === 100))
+  if (r.status === 0 && allPct.length >= 4 && allPct.every((p) => p === 100)) {
     ok("cobertura 100/100/100/100");
-  else fail("cobertura 100×4", allPct.join("/") || `vitest exit ${r.status}`);
+  } else {
+    // evidência real: prioriza linhas de threshold violado (nome do arquivo), senão tail do output
+    const thresholdHits = lines.filter(
+      (l) => /does not meet threshold|ERROR|Coverage.*threshold/i.test(l),
+    );
+    const summary = allPct.join("/") || `vitest exit ${r.status}`;
+    const evidence = (thresholdHits.length > 0 ? thresholdHits : lines.slice(-30))
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .slice(0, 30)
+      .join("\n    ");
+    fail(
+      "cobertura 100×4",
+      `${summary}\n    vitest exit ${r.status}${
+        evidence ? `\n    ── vitest output ──\n    ${evidence}` : " (sem stdout/stderr)"
+      }`,
+    );
+  }
 } else {
   console.log(
     "DoD 2/8 — Cobertura: SKIP (use --full para rodar; gate completo na CI local do card)",

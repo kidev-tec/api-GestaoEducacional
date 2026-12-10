@@ -12,7 +12,8 @@ const record = {
   schemaVersion: 1,
   repo: "api-GestaoEducacional",
   job,
-  sha: process.env.GITHUB_SHA ?? "local",
+  // Req 23: em runs pull_request, GITHUB_SHA é o merge-ref — preferir o head do PR
+  sha: process.env.PR_HEAD_SHA || process.env.GITHUB_SHA || "local",
   ref: process.env.GITHUB_REF ?? "local",
   runId: process.env.GITHUB_RUN_ID ?? "local",
   runUrl: process.env.GITHUB_SERVER_URL
