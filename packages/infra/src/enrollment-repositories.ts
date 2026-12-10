@@ -13,6 +13,11 @@ export class VersionConflictError extends Error {
 }
 type Pg = import("pg").Pool | import("pg").PoolClient;
 
+/** 23505 (unique_violation) do pg cru — usado nos catches de INSERT concorrente. */
+function isPgUniqueViolation(e: unknown): boolean {
+  return (e as { code?: string }).code === "23505";
+}
+
 export function mapEnrollmentError(e: unknown): { status: number } {
   if (e instanceof EnrollmentRuleError) return { status: 422 };
   if (e instanceof ContractRuleError) return { status: 422 };
@@ -170,13 +175,21 @@ export async function createContract(
 ): Promise<Contract> {
   validateTerms(terms);
   await getEnrollment(c, tenantId, enrollmentId);
-  const r = await c.query(
-    `INSERT INTO contracts (id, tenant_id, enrollment_id, version, terms)
-     VALUES ($1,$2,$3,1,$4::jsonb)
-     RETURNING id, tenant_id, enrollment_id, version, status, terms, superseded_by`,
-    [randomUUID(), tenantId, enrollmentId, JSON.stringify(terms)],
-  );
-  return toContract(r.rows[0] as ContractRow);
+  try {
+    const r = await c.query(
+      `INSERT INTO contracts (id, tenant_id, enrollment_id, version, terms)
+       VALUES ($1,$2,$3,1,$4::jsonb)
+       RETURNING id, tenant_id, enrollment_id, version, status, terms, superseded_by`,
+      [randomUUID(), tenantId, enrollmentId, JSON.stringify(terms)],
+    );
+    return toContract(r.rows[0] as ContractRow);
+  } catch (e) {
+    // 23505 do UNIQUE(enrollment_id, version): v1 já existe p/ este enrollment
+    // (retry/duplo clique/concorrência) → conflito de domínio, nunca 500.
+    if (isPgUniqueViolation(e))
+      throw new VersionConflictError("contrato v1 já existe para a matrícula");
+    throw e;
+  }
 }
 
 export async function getContract(c: Pg, tenantId: string, id: string): Promise<Contract> {
@@ -237,12 +250,22 @@ export async function supersedeContract(
     current.version + 1,
   ]);
   if (dup.rowCount) throw new VersionConflictError("nova versão já existe (concorrência)");
-  const next = await c.query(
-    `INSERT INTO contracts (id, tenant_id, enrollment_id, version, terms)
-     VALUES ($1,$2,$3,$4,$5::jsonb)
-     RETURNING id, tenant_id, enrollment_id, version, status, terms, superseded_by`,
-    [randomUUID(), tenantId, current.enrollmentId, current.version + 1, JSON.stringify(terms)],
-  );
+  const next = await (async () => {
+    try {
+      return await c.query(
+        `INSERT INTO contracts (id, tenant_id, enrollment_id, version, terms)
+         VALUES ($1,$2,$3,$4,$5::jsonb)
+         RETURNING id, tenant_id, enrollment_id, version, status, terms, superseded_by`,
+        [randomUUID(), tenantId, current.enrollmentId, current.version + 1, JSON.stringify(terms)],
+      );
+    } catch (e) {
+      // 23505 no UNIQUE(enrollment_id, version): pre-check acima não é atômico —
+      // 2 supersedes simultâneos colidem aqui → conflito de versão, nunca 500.
+      if (isPgUniqueViolation(e))
+        throw new VersionConflictError("nova versão já existe (concorrência)");
+      throw e;
+    }
+  })();
   const old = await c.query(
     `UPDATE contracts SET status = 'SUPERSEDED', superseded_by = $3
      WHERE tenant_id = $1 AND id = $2 AND status = 'ACTIVE'

@@ -388,8 +388,9 @@ function sendF3Error(
     return reply.status(404).send({ error: e.message.replace(" not found", "") });
   }
   const { status } = map(e);
-  /* v8 ignore next -- defensivo: erros de domínio F3 são sempre instâncias de Error do infra */
-  const message = e instanceof Error ? e.message : "internal error";
+  // 500 = erro NÃO mapeado (ex.: pg cru): mensagem crua vaza internals (constraint, SQL) — SEMPRE genérica.
+  /* v8 ignore next -- defensivo: braço F só em 500/não-Error, inatingíveis nos fluxos cobertos (rotas mapeiam domínio antes) */
+  const message = status !== 500 && e instanceof Error ? e.message : "internal error";
   return reply.status(status).send({ error: message });
 }
 

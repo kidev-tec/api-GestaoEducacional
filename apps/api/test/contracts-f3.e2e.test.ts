@@ -182,6 +182,16 @@ describe("F3-3 contracts/enrollments", () => {
     expect(c.status).toBe("DRAFT");
     contractV1 = c.id;
 
+    // Rework F1: segundo contrato v1 no MESMO enrollment (retry/duplo clique) → 409, nunca 500
+    const duplicate = await app.inject({
+      method: "POST",
+      url: `/v1/course-enrollments/${enrollmentId}/contracts`,
+      headers: H(operatorA),
+      payload: { terms: TERMS },
+    });
+    expect(duplicate.statusCode, duplicate.body).toBe(409);
+    expect(JSON.stringify(duplicate.body)).not.toContain("unique constraint");
+
     const sign = await app.inject({
       method: "POST",
       url: `/v1/contracts/${contractV1}/sign`,
@@ -308,6 +318,65 @@ describe("F3-3 contracts/enrollments", () => {
           : {}),
       });
       expect(res.statusCode, `${method} ${url}`).toBe(404);
+    }
+  });
+
+  // Rework F2 (SPEC-F3 §2.4/§4): corrida de versão DETERMINÍSTICA — o pre-check
+  // de dup no supersedeContract não é atômico. Padrão transação externa bloqueando:
+  // conexão própria (BEGIN + INSERT v2 SEM commit) segura o índice UNIQUE; o POST
+  // passa nos SELECTs (MVCC não vê o não-commitado), bloqueia no INSERT e, no COMMIT
+  // da externa, recebe 23505 → VersionConflictError → 409. Nunca 500.
+  it("F2: supersede concorrente (transação externa bloqueando INSERT) → 409, nunca 500", async () => {
+    const enroll = await app.inject({
+      method: "POST",
+      url: "/v1/course-enrollments",
+      headers: H(operatorA),
+      payload: { personId: studentA, courseId },
+    });
+    expect(enroll.statusCode, enroll.body).toBe(201);
+    const enrollment2 = (enroll.json() as { id: string }).id;
+
+    const create = await app.inject({
+      method: "POST",
+      url: `/v1/course-enrollments/${enrollment2}/contracts`,
+      headers: H(operatorA),
+      payload: { terms: TERMS },
+    });
+    expect(create.statusCode, create.body).toBe(201);
+    const raceV1 = (create.json() as { id: string }).id;
+    const sign = await app.inject({
+      method: "POST",
+      url: `/v1/contracts/${raceV1}/sign`,
+      headers: H(operatorA),
+      payload: { signedBy: "responsavel@test", signedVia: "eletrônica" },
+    });
+    expect(sign.statusCode, sign.body).toBe(200);
+
+    // Transação externa insere a v2 concorrente (não commitada) direto no banco
+    const ext = await db.pool.connect();
+    try {
+      await ext.query("BEGIN");
+      await ext.query(
+        `INSERT INTO contracts (id, tenant_id, enrollment_id, version, terms)
+         VALUES ($1,$2,$3,2,$4::jsonb)`,
+        [randomUUID(), "A", enrollment2, JSON.stringify(TERMS)],
+      );
+
+      // POST passa no pre-check (MVCC) e BLOQUEIA no INSERT atrás do lock do índice
+      const post = app.inject({
+        method: "POST",
+        url: `/v1/contracts/${raceV1}/supersede`,
+        headers: H(operatorA),
+        payload: { terms: { ...TERMS, totalCents: 90000 } },
+      });
+      // COMMIT resolve o bloqueio: 23505 para o POST → conflito de domínio
+      await ext.query("COMMIT");
+      const res = await post;
+      expect(res.statusCode, res.body).toBe(409);
+      expect(JSON.stringify(res.body)).not.toContain("unique constraint");
+      expect(JSON.stringify(res.body)).not.toContain("internal error");
+    } finally {
+      await ext.release();
     }
   });
 });

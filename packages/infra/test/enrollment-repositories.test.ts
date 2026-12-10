@@ -194,6 +194,59 @@ describe("contratos", () => {
     const k = await createContract(client, "A", "e1", { ...TERMS, discountPercent: 10 });
     expect(k.terms.discountPercent).toBe(10);
   });
+  it("createContract INSERT 23505 (retry/duplo clique/concorrência) → VersionConflictError 409, nunca 500", async () => {
+    const { client } = fakeClient((q) => {
+      if (q.text.includes("INSERT INTO contracts")) {
+        throw Object.assign(
+          new Error(
+            'duplicate key value violates unique constraint "contracts_enrollment_id_version_key"',
+          ),
+          { code: "23505" },
+        );
+      }
+      return [ENROLLMENT];
+    });
+    await expect(createContract(client, "A", "e1", TERMS)).rejects.toBeInstanceOf(
+      VersionConflictError,
+    );
+  });
+
+  it("createContract INSERT com código não-23505 (ex. 08006) → rethrow cru (não engolir)", async () => {
+    const { client } = fakeClient((q) => {
+      if (q.text.includes("INSERT INTO contracts")) {
+        throw Object.assign(new Error("connection failure"), { code: "08006" });
+      }
+      return [ENROLLMENT];
+    });
+    await expect(createContract(client, "A", "e1", TERMS)).rejects.toMatchObject({ code: "08006" });
+  });
+
+  it("supersede INSERT 23505 concorrente → VersionConflictError 409 (pre-check não é atômico)", async () => {
+    const { client } = fakeClient((q) => {
+      if (q.text.includes("INSERT INTO contracts")) {
+        throw Object.assign(new Error("dup"), { code: "23505" });
+      }
+      if (q.text.startsWith("SELECT id, tenant_id")) return [CONTRACT({ status: "ACTIVE" })];
+      return [];
+    });
+    await expect(supersedeContract(client, "A", "k1", TERMS)).rejects.toBeInstanceOf(
+      VersionConflictError,
+    );
+  });
+
+  it("supersede INSERT com código não-23505 → rethrow cru", async () => {
+    const { client } = fakeClient((q) => {
+      if (q.text.includes("INSERT INTO contracts")) {
+        throw Object.assign(new Error("connection failure"), { code: "08006" });
+      }
+      if (q.text.startsWith("SELECT id, tenant_id")) return [CONTRACT({ status: "ACTIVE" })];
+      return [];
+    });
+    await expect(supersedeContract(client, "A", "k1", TERMS)).rejects.toMatchObject({
+      code: "08006",
+    });
+  });
+
   it("signContract happy path ativa e registra quem/quando/meio", async () => {
     const { client } = fakeClient(() => [CONTRACT({ status: "ACTIVE", signed_by: "pai" })]);
     const k = await signContract(client, "A", "k1", { signedBy: "pai", signedVia: "digital" });

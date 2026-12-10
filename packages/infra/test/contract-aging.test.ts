@@ -138,4 +138,52 @@ describe("getContractAging", () => {
     expect(aging.buckets["16-30"]).toEqual({ count: 1, amountCents: 7000 });
     expect(aging.oldestDueDate).toBe(iso(25));
   });
+
+  // Rework F4 (SPEC-F3 §4): property "aging monotônico" — asOf crescente ⇒
+  // overdue NÃO diminui: totalOverdueCents não-decrescente e o bucket de cada
+  // tuition OPEN só avança (nunca regride). 500 combos LCG seed fixa.
+  it("property aging monotônico: 500 combos LCG — total e bucket-rank nunca diminuem com asOf crescendo", async () => {
+    const RANK = { "0-15": 1, "16-30": 2, "31-60": 3, "60+": 4 } as const;
+    let lcg = 987654321;
+    const rnd = (n: number) => {
+      lcg = (lcg * 1103515245 + 12345) % 2147483648;
+      return lcg % n;
+    };
+    for (let combo = 0; combo < 500; combo++) {
+      const rows = Array.from({ length: 1 + rnd(5) }, () => ({
+        daysAgo: rnd(111) - 10, // -10 (futura) .. 100 dias
+        cents: 1000 + rnd(99000),
+        status: rnd(10) < 8 ? "OPEN" : "SETTLED",
+      }));
+      const { client } = fakeClient((q) =>
+        q.text.includes("FROM contracts") ? [CONTRACT_ROW] : tuitionsRows(rows),
+      );
+      let prevTotal = -1;
+      let prevRankSum = -1;
+      for (let ahead = 0; ahead <= 110; ahead += 7) {
+        // asOf = AS_OF + ahead dias (crescente); daysOverdue só cresce
+        const asOf = iso(-ahead);
+        const aging = await getContractAging(client, "A", "k1", asOf);
+        const rankSum = rows.reduce((acc, r) => {
+          const b =
+            r.status === "OPEN"
+              ? overdueBucket(
+                  Math.round(
+                    (Date.parse(`${asOf}T00:00:00Z`) - Date.parse(`${iso(r.daysAgo)}T00:00:00Z`)) /
+                      86_400_000,
+                  ),
+                )
+              : null;
+          return acc + (b ? RANK[b] : 0);
+        }, 0);
+        expect(
+          aging.totalOverdueCents,
+          `combo ${combo} asOf +${ahead}d total`,
+        ).toBeGreaterThanOrEqual(prevTotal);
+        expect(rankSum, `combo ${combo} asOf +${ahead}d rank`).toBeGreaterThanOrEqual(prevRankSum);
+        prevTotal = aging.totalOverdueCents;
+        prevRankSum = rankSum;
+      }
+    }
+  });
 });
