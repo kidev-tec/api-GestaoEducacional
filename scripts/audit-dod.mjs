@@ -51,8 +51,8 @@ if (full) {
     ok("cobertura 100/100/100/100");
   } else {
     // evidência real: prioriza linhas de threshold violado (nome do arquivo), senão tail do output
-    const thresholdHits = lines.filter(
-      (l) => /does not meet threshold|ERROR|Coverage.*threshold/i.test(l),
+    const thresholdHits = lines.filter((l) =>
+      /does not meet threshold|ERROR|Coverage.*threshold/i.test(l),
     );
     const summary = allPct.join("/") || `vitest exit ${r.status}`;
     const evidence = (thresholdHits.length > 0 ? thresholdHits : lines.slice(-30))
