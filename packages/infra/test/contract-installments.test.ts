@@ -4,10 +4,7 @@
  * idempotente por prefixo de reference; 23505 → Conflict.
  */
 import { describe, expect, it, vi } from "vitest";
-import {
-  ConflictError,
-  NotFoundError,
-} from "../src/people-repositories.js";
+import { ConflictError, NotFoundError } from "../src/people-repositories.js";
 import { ContractRuleError } from "../src/enrollment-repositories.js";
 import {
   generateContractInstallments,
@@ -122,7 +119,16 @@ describe("generateContractInstallments", () => {
       if (q.text.includes("FROM contracts k")) return [CONTRACT_JOIN];
       if (q.text.includes("FROM tuitions WHERE tenant_id")) {
         return [
-          { id: "t1", tenant_id: "A", contract_id: "k1", student_id: "p1", reference: "ctr-k1/1", amount_cents: 10000, due_date: "2027-01-05", status: "OPEN" },
+          {
+            id: "t1",
+            tenant_id: "A",
+            contract_id: "k1",
+            student_id: "p1",
+            reference: "ctr-k1/1",
+            amount_cents: 10000,
+            due_date: "2027-01-05",
+            status: "OPEN",
+          },
         ];
       }
       return [];
@@ -169,18 +175,15 @@ describe("generateContractInstallments", () => {
     const rows = await generateContractInstallments(client, "A", "k1");
     expect(rows).toHaveLength(4);
     expect(rows.reduce((s, r) => s + r.amountCents, 0)).toBe(90000); // 100000 - 10%
-    expect(Math.max(...rows.map((r) => r.amountCents)) - Math.min(...rows.map((r) => r.amountCents))).toBeLessThanOrEqual(1);
+    expect(
+      Math.max(...rows.map((r) => r.amountCents)) - Math.min(...rows.map((r) => r.amountCents)),
+    ).toBeLessThanOrEqual(1);
     // plan adaptador: id determinístico, due_day do terms, amount = base
     const plan = queries.find((q) => q.text.startsWith("INSERT INTO tuition_plans"));
     expect(plan?.values[2]).toBe("ctr-k1");
     expect(plan?.values[4]).toBe(5);
     // referências determinísticas e sequenciais
-    expect(rows.map((r) => r.reference)).toEqual([
-      "ctr-k1/1",
-      "ctr-k1/2",
-      "ctr-k1/3",
-      "ctr-k1/4",
-    ]);
+    expect(rows.map((r) => r.reference)).toEqual(["ctr-k1/1", "ctr-k1/2", "ctr-k1/3", "ctr-k1/4"]);
     // vencimentos mensais a partir do mês seguinte ao contrato
     expect(rows[0]?.dueDate).toBe("2027-01-05");
     expect(rows[1]?.dueDate).toBe("2027-02-05");

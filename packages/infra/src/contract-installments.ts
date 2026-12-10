@@ -128,7 +128,11 @@ export async function generateContractInstallments(
     [tenantId, contractId],
   );
   if (!contract.rowCount) throw new NotFoundError("contract");
-  const { terms, created_at: createdAt, person_id: studentId } = contract.rows[0] as {
+  const {
+    terms,
+    created_at: createdAt,
+    person_id: studentId,
+  } = contract.rows[0] as {
     terms: ContractTerms;
     created_at: string;
     person_id: string;
@@ -155,9 +159,7 @@ export async function generateContractInstallments(
      RETURNING id`,
     [planId, tenantId, planName, payable, terms.dueDay],
   );
-  const resolvedPlanId = plan.rowCount
-    ? String((plan.rows[0] as { id: string }).id)
-    : planId;
+  const resolvedPlanId = plan.rowCount ? String((plan.rows[0] as { id: string }).id) : planId;
 
   const amounts = splitEvenlyHalfEven(payable, terms.installmentCount);
   const dueDates = monthlyDueDates(createdAt, terms.dueDay, terms.installmentCount);
