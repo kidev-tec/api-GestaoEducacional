@@ -84,7 +84,13 @@ describe("createEnrollment", () => {
       courseId: "c1",
       classId: "cl1",
     });
-    expect(e).toEqual({ id: "e1", tenantId: "A", courseId: "c1", personId: "p1", status: "ACTIVE" });
+    expect(e).toEqual({
+      id: "e1",
+      tenantId: "A",
+      courseId: "c1",
+      personId: "p1",
+      status: "ACTIVE",
+    });
     expect(queries[0]?.values[4]).toBe("cl1");
   });
 });
@@ -113,7 +119,9 @@ describe("getEnrollment / transitionEnrollment", () => {
     );
   });
   it("DRAFT→ACTIVE com contrato vigente atualiza (reason=null)", async () => {
-    const { client, queries } = fakeClient((q) => (q.text.includes("FROM contracts") ? [{}] : [ENROLLMENT]));
+    const { client, queries } = fakeClient((q) =>
+      q.text.includes("FROM contracts") ? [{}] : [ENROLLMENT],
+    );
     const e = await transitionEnrollment(client, "A", "e1", "ACTIVE");
     expect(e.status).toBe("DRAFT"); // resposta fake do SELECT; o UPDATE é validado via query
     const upd = queries.find((q) => q.text.startsWith("UPDATE course_enrollments"));
@@ -187,12 +195,12 @@ describe("contratos", () => {
   });
   it("signContract exige signedBy/signedVia", async () => {
     const { client } = fakeClient(() => [CONTRACT()]);
-    await expect(signContract(client, "A", "k1", { signedBy: "", signedVia: "x" })).rejects.toBeInstanceOf(
-      ContractRuleError,
-    );
-    await expect(signContract(client, "A", "k1", { signedBy: "pai", signedVia: "" })).rejects.toBeInstanceOf(
-      ContractRuleError,
-    );
+    await expect(
+      signContract(client, "A", "k1", { signedBy: "", signedVia: "x" }),
+    ).rejects.toBeInstanceOf(ContractRuleError);
+    await expect(
+      signContract(client, "A", "k1", { signedBy: "pai", signedVia: "" }),
+    ).rejects.toBeInstanceOf(ContractRuleError);
   });
   it("supersede cria v2 e marca v1 SUPERSEDED", async () => {
     const rows: Record<string, unknown>[] = [CONTRACT({ status: "ACTIVE" })];
