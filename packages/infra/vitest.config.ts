@@ -1,14 +1,15 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    include: ['test/**/*.test.ts'], testTimeout: 60000,
+    include: ["test/**/*.test.ts"],
+    testTimeout: 60000,
     coverage: {
-      provider: 'v8',
-      reporter: ['text', 'json-summary'],
+      provider: "v8",
+      reporter: ["text", "json-summary"],
       all: true,
-      include: ['src/**/*.ts'],
-      exclude: ['src/**/*.d.ts'],
+      include: ["src/**/*.ts"],
+      exclude: ["src/**/*.d.ts"],
       thresholds: {
         statements: 100,
         branches: 100,

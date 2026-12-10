@@ -1,0 +1,117 @@
+# ci-nightly — lane pesada (SPEC D-1, D-11): mutation testing (break 95) + audit full.
+# schedule UTC 03:00 + workflow_dispatch. Sem cancel-in-progress (grupo fixo).
+name: ci-nightly
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+# Req 23: report-result.mjs grava o SHA do head do PR (não do merge-ref)
+env:
+  PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+concurrency:
+  group: ci-nightly
+  cancel-in-progress: false
+
+jobs:
+  # ---- mutation-score: Stryker em core + education (break 95 — D-11) ----
+  mutation-score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install (determinístico — sem fallback)
+        run: npm ci
+      - name: Stryker (packages/core)
+        working-directory: packages/core
+        run: npx --no-install stryker run
+      - name: Stryker (packages/education)
+        run: npx --no-install stryker run
+        working-directory: packages/education
+      - name: Upload mutation reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mutation-reports
+          path: |
+            packages/core/reports/mutation/mutation.json
+            packages/education/reports/mutation/mutation.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Report result
+        if: always()
+        run: node scripts/report-result.mjs mutation-score ${{ job.status == 'success' && 'pass' || 'fail' }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: result-mutation-score
+          path: results/mutation-score.json
+          if-no-files-found: error
+
+  # ---- full-audit: todas as deps (dev incluído), high ----
+  full-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: npm audit full (todas as deps, high)
+        run: npm audit --audit-level=high
+      - name: Report result
+        if: always()
+        run: node scripts/report-result.mjs full-audit ${{ job.status == 'success' && 'pass' || 'fail' }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: result-full-audit
+          path: results/full-audit.json
+          if-no-files-found: error
+
+  # ---- quality-gate (nightly): agregador ----
+  quality-gate:
+    needs: [mutation-score, full-audit]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: result-*
+          path: results
+          merge-multiple: true
+      - name: Aggregate gates
+        run: node scripts/gate-aggregate.mjs nightly
+      - name: Step summary
+        if: always()
+        run: |
+          {
+            echo "## quality-gate — ci-nightly"
+            echo '```json'
+            cat results/gate-summary.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload gate results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gate-results-nightly-${GITHUB_RUN_ID}
+          path: results/gate-summary.json
+          if-no-files-found: error
+          retention-days: 30
