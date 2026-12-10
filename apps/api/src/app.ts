@@ -3,7 +3,7 @@
  * Regras: tenant obrigatório por request (X-Tenant-Id em dev; JWT é ADR PROPOSED),
  * erros de domínio mapeados para HTTP sem vazar stacktrace.
  */
-import Fastify, { type FastifyInstance } from "fastify";
+import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import fastifySwagger from "@fastify/swagger";
 import fastifyApiReference from "@scalar/fastify-api-reference";
 import cors from "@fastify/cors";
@@ -70,6 +70,24 @@ import {
   getEnrollment,
   auditCount,
 } from "@erp/infra/src/repositories.js";
+import {
+  createEnrollment as createCourseEnrollment,
+  getEnrollment as getCourseEnrollment,
+  transitionEnrollment as transitionCourseEnrollment,
+  createContract,
+  getContract,
+  signContract,
+  supersedeContract,
+  mapEnrollmentError,
+  type ContractTerms,
+  type EnrollmentStatus,
+} from "../../../packages/infra/src/enrollment-repositories.js";
+import {
+  generateContractInstallments,
+  hasContractInstallments,
+  listContractTuitions,
+  mapInstallmentError,
+} from "../../../packages/infra/src/contract-installments.js";
 
 import { resolveRequestId, safeLogLine } from "./obs.js";
 import {
@@ -349,6 +367,21 @@ export function mapDomainError(e: unknown): { status: number; message: string } 
   /* v8 ignore next -- defensivo: braço só alcançável via erro não mapeado (23505/23503/500 default) — bug real; demais braços cobertos */
   if (/consent required for won lead/i.test(msg)) return { status: 403, message: msg };
   return { status: 500, message: "internal error" };
+}
+
+/** F3-3: 404 uniforme por recurso (cross-tenant/inexistente); demais status via mapper tipado. */
+function sendF3Error(
+  reply: FastifyReply,
+  e: unknown,
+  map: (e: unknown) => { status: number },
+): FastifyReply {
+  if (e instanceof NotFoundError) {
+    return reply.status(404).send({ error: e.message.replace(" not found", "") });
+  }
+  const { status } = map(e);
+  /* v8 ignore next -- defensivo: erros de domínio F3 são sempre instâncias de Error do infra */
+  const message = e instanceof Error ? e.message : "internal error";
+  return reply.status(status).send({ error: message });
 }
 
 export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
@@ -4617,6 +4650,255 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       } catch (e) {
         const { status, message } = mapDomainError(e);
         return reply.status(status).send({ error: message });
+      }
+    },
+  );
+
+  // F3-3 — matrículas de curso + contratos versionados + parcelas (SPEC-F3 §3).
+  // Erros tipados (mapEnrollmentError/mapInstallmentError) → 422/404/409;
+  // cross-tenant/inexistente → 404 uniforme { error: "<recurso>" }.
+
+  const courseEnrollmentParams = {
+    type: "object",
+    required: ["id"],
+    properties: { id: { type: "string", format: "uuid" } },
+  } as const;
+  const contractTermsSchema = {
+    type: "object",
+    additionalProperties: false,
+    required: ["totalCents", "installmentCount", "dueDay"],
+    properties: {
+      // validação semântica fica no domínio (ContractRuleError → 422), schema só tipa
+      totalCents: { type: "integer" },
+      installmentCount: { type: "integer" },
+      dueDay: { type: "integer" },
+      discountPercent: { type: "number" },
+    },
+  } as const;
+
+  app.post(
+    "/v1/course-enrollments",
+    {
+      preHandler: [writeGuard],
+      schema: {
+        description: "Cria matrícula de curso (status DRAFT)",
+        body: {
+          type: "object",
+          additionalProperties: false,
+          required: ["personId", "courseId"],
+          properties: {
+            personId: { type: "string", format: "uuid" },
+            courseId: { type: "string", format: "uuid" },
+            classId: { type: "string", format: "uuid" },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body as { personId: string; courseId: string; classId?: string };
+      try {
+        const enrollment = await withTransaction(opts.pool, (c) =>
+          createCourseEnrollment(c, request.tenantId, body),
+        );
+        return reply.status(201).send(enrollment);
+      } catch (e) {
+        return sendF3Error(reply, e, mapEnrollmentError);
+      }
+    },
+  );
+
+  app.get(
+    "/v1/course-enrollments/:id",
+    {
+      schema: {
+        description: "Consulta matrícula de curso (404 uniforme cross-tenant)",
+        params: courseEnrollmentParams,
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      try {
+        return reply.send(await getCourseEnrollment(opts.pool, request.tenantId, id));
+      } catch (e) {
+        return sendF3Error(reply, e, mapEnrollmentError);
+      }
+    },
+  );
+
+  app.post(
+    "/v1/course-enrollments/:id/transition",
+    {
+      preHandler: [writeGuard],
+      schema: {
+        description: "Transiciona status da matrícula (422 transição inválida)",
+        params: courseEnrollmentParams,
+        body: {
+          type: "object",
+          additionalProperties: false,
+          required: ["to"],
+          properties: {
+            to: { type: "string", enum: ["DRAFT", "ACTIVE", "SUSPENDED", "ENDED", "CANCELED"] },
+            reason: { type: "string" },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const body = request.body as { to: EnrollmentStatus; reason?: string };
+      try {
+        const enrollment = await withTransaction(opts.pool, (c) =>
+          transitionCourseEnrollment(c, request.tenantId, id, body.to, body.reason),
+        );
+        return reply.send(enrollment);
+      } catch (e) {
+        return sendF3Error(reply, e, mapEnrollmentError);
+      }
+    },
+  );
+
+  app.post(
+    "/v1/course-enrollments/:id/contracts",
+    {
+      preHandler: [writeGuard],
+      schema: {
+        description: "Cria contrato v1 DRAFT com os termos",
+        params: courseEnrollmentParams,
+        body: {
+          type: "object",
+          additionalProperties: false,
+          required: ["terms"],
+          properties: { terms: contractTermsSchema },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const { terms } = request.body as { terms: ContractTerms };
+      try {
+        const contract = await withTransaction(opts.pool, (c) =>
+          createContract(c, request.tenantId, id, terms),
+        );
+        return reply.status(201).send(contract);
+      } catch (e) {
+        return sendF3Error(reply, e, mapEnrollmentError);
+      }
+    },
+  );
+
+  app.post(
+    "/v1/contracts/:id/sign",
+    {
+      preHandler: [writeGuard],
+      schema: {
+        description: "Assina contrato DRAFT → ACTIVE (422 duplicado)",
+        params: {
+          type: "object",
+          required: ["id"],
+          properties: { id: { type: "string", format: "uuid" } },
+        },
+        body: {
+          type: "object",
+          additionalProperties: false,
+          required: ["signedBy", "signedVia"],
+          properties: { signedBy: { type: "string" }, signedVia: { type: "string" } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const body = request.body as { signedBy: string; signedVia: string };
+      try {
+        const contract = await withTransaction(opts.pool, (c) =>
+          signContract(c, request.tenantId, id, body),
+        );
+        return reply.send(contract);
+      } catch (e) {
+        return sendF3Error(reply, e, mapEnrollmentError);
+      }
+    },
+  );
+
+  app.post(
+    "/v1/contracts/:id/supersede",
+    {
+      preHandler: [writeGuard],
+      schema: {
+        description: "Substitui contrato ACTIVE por nova versão (v1 → SUPERSEDED)",
+        params: {
+          type: "object",
+          required: ["id"],
+          properties: { id: { type: "string", format: "uuid" } },
+        },
+        body: {
+          type: "object",
+          additionalProperties: false,
+          required: ["terms"],
+          properties: { terms: contractTermsSchema },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const { terms } = request.body as { terms: ContractTerms };
+      try {
+        const contract = await withTransaction(opts.pool, (c) =>
+          supersedeContract(c, request.tenantId, id, terms),
+        );
+        return reply.status(201).send(contract);
+      } catch (e) {
+        return sendF3Error(reply, e, mapEnrollmentError);
+      }
+    },
+  );
+
+  app.post(
+    "/v1/contracts/:id/installments",
+    {
+      preHandler: [writeGuard],
+      schema: {
+        description: "Gera parcelas do contrato (201 lote novo / 200 replay idempotente)",
+        params: {
+          type: "object",
+          required: ["id"],
+          properties: { id: { type: "string", format: "uuid" } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      try {
+        const replay = await hasContractInstallments(opts.pool, request.tenantId, id);
+        const installments = await withTransaction(opts.pool, (c) =>
+          generateContractInstallments(c, request.tenantId, id),
+        );
+        return reply.status(replay ? 200 : 201).send({ installments });
+      } catch (e) {
+        return sendF3Error(reply, e, mapInstallmentError);
+      }
+    },
+  );
+
+  app.get(
+    "/v1/contracts/:id",
+    {
+      schema: {
+        description: "Consulta contrato com parcelas vinculadas (404 uniforme cross-tenant)",
+        params: {
+          type: "object",
+          required: ["id"],
+          properties: { id: { type: "string", format: "uuid" } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      try {
+        const contract = await getContract(opts.pool, request.tenantId, id);
+        const tuitions = await listContractTuitions(opts.pool, request.tenantId, id);
+        return reply.send({ ...contract, tuitions });
+      } catch (e) {
+        return sendF3Error(reply, e, mapEnrollmentError);
       }
     },
   );

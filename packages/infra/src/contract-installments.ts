@@ -48,8 +48,9 @@ export function splitEvenlyHalfEven(totalCents: number, n: number): number[] {
   const amounts = Array<number>(n).fill(base);
   let rest = totalCents - base * n;
   for (let i = n - 1; i >= 0 && rest !== 0; i--) {
-    amounts[i] += rest > 0 ? 1 : -1;
-    rest += rest > 0 ? -1 : 1;
+    const adj = rest > 0 ? 1 : -1;
+    amounts[i] = (amounts[i] as number) + adj;
+    rest -= adj;
   }
   return amounts;
 }
@@ -115,6 +116,36 @@ export function mapInstallmentError(e: unknown): { status: number } {
   return { status: 500 };
 }
 
+/**
+ * F3-3 — leitura de parcelas por contrato (GET /v1/contracts/:id) e flag de replay
+ * (POST /installments decide 200 replay vs 201 lote novo). Aditivo ao F3-2.
+ */
+export async function hasContractInstallments(
+  c: Pg,
+  tenantId: string,
+  contractId: string,
+): Promise<boolean> {
+  const r = await c.query(
+    "SELECT 1 FROM tuitions WHERE tenant_id = $1 AND contract_id = $2 LIMIT 1",
+    [tenantId, contractId],
+  );
+  if (r.rowCount) return true;
+  return false;
+}
+
+export async function listContractTuitions(
+  c: Pg,
+  tenantId: string,
+  contractId: string,
+): Promise<ContractInstallment[]> {
+  const r = await c.query(
+    `SELECT id, tenant_id, contract_id, student_id, reference, amount_cents, due_date, status
+       FROM tuitions WHERE tenant_id = $1 AND contract_id = $2 ORDER BY reference`,
+    [tenantId, contractId],
+  );
+  return (r.rows as Record<string, unknown>[]).map(toInstallment);
+}
+
 export async function generateContractInstallments(
   c: Pg,
   tenantId: string,
@@ -177,7 +208,7 @@ export async function generateContractInstallments(
       dueDates[i],
       contractId,
     );
-    return `($${i * 8 + 1},$${i * 8 + 2},$${i * 8 + 3},$${i * 8 + 4},$${i * 8 + 5},$${i * 8 + 6},$${i * 8 + 7},$${i * 8 + 8})`;
+    return `($${i * 8 + 1},$${i * 8 + 2},$${i * 8 + 3},$${i * 8 + 4},$${i * 8 + 5},$${i * 8 + 6},$${i * 8 + 7},'OPEN',$${i * 8 + 8})`;
   });
 
   try {

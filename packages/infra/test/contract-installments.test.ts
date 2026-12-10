@@ -8,6 +8,8 @@ import { ConflictError, NotFoundError } from "../src/people-repositories.js";
 import { ContractRuleError } from "../src/enrollment-repositories.js";
 import {
   generateContractInstallments,
+  hasContractInstallments,
+  listContractTuitions,
   mapInstallmentError,
   splitEvenlyHalfEven,
   type ContractInstallment,
@@ -272,5 +274,50 @@ describe("mapInstallmentError", () => {
     expect(mapInstallmentError(new ContractRuleError())).toEqual({ status: 422 });
     expect(mapInstallmentError(new ConflictError("x"))).toEqual({ status: 409 });
     expect(mapInstallmentError(new Error("x"))).toEqual({ status: 500 });
+  });
+});
+
+describe("hasContractInstallments / listContractTuitions (F3-3)", () => {
+  it("has: sem parcelas → false; com parcelas → true (escopo tenant)", async () => {
+    const empty = fakeClient(() => []);
+    await expect(hasContractInstallments(empty.client, "A", "k1")).resolves.toBe(false);
+    const { client, queries } = fakeClient((q) =>
+      q.text.includes("FROM tuitions WHERE tenant_id") ? [{ id: "t1" }] : [],
+    );
+    await expect(hasContractInstallments(client, "A", "k1")).resolves.toBe(true);
+    const seen = queries.at(-1) as Q;
+    expect(seen.values).toEqual(["A", "k1"]);
+  });
+  it("list: devolve parcelas mapeadas em camelCase ordenadas por reference", async () => {
+    const { client } = fakeClient((q) =>
+      q.text.includes("ORDER BY reference")
+        ? [
+            {
+              id: "t1",
+              tenant_id: "A",
+              contract_id: "k1",
+              student_id: "p1",
+              reference: "ctr-k1/1",
+              amount_cents: 10000,
+              due_date: "2027-01-05",
+              status: "OPEN",
+            },
+          ]
+        : [],
+    );
+    const rows = await listContractTuitions(client, "A", "k1");
+    expect(rows).toEqual([
+      {
+        id: "t1",
+        tenantId: "A",
+        contractId: "k1",
+        studentId: "p1",
+        seq: 1,
+        reference: "ctr-k1/1",
+        amountCents: 10000,
+        dueDate: "2027-01-05",
+        status: "OPEN",
+      },
+    ]);
   });
 });

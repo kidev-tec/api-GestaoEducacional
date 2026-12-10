@@ -71,6 +71,18 @@ describe("createEnrollment", () => {
       createEnrollment(client, "A", { personId: "p1", courseId: "" }),
     ).rejects.toBeInstanceOf(EnrollmentRuleError);
   });
+  it("FK 23503 → EnrollmentRuleError tipado; outro código de PG → rethrow", async () => {
+    const { client } = fakeClient(() => [ENROLLMENT]);
+    const q = client.query as unknown as { mockRejectedValueOnce: (v: unknown) => void };
+    q.mockRejectedValueOnce({ code: "23503" });
+    await expect(
+      createEnrollment(client, "A", { personId: "px", courseId: "cx" }),
+    ).rejects.toBeInstanceOf(EnrollmentRuleError);
+    q.mockRejectedValueOnce({ code: "08006" });
+    await expect(
+      createEnrollment(client, "A", { personId: "px", courseId: "cx" }),
+    ).rejects.toMatchObject({ code: "08006" });
+  });
   it("insere com NULL em classId opcional", async () => {
     const { client, queries } = fakeClient(() => [ENROLLMENT]);
     const e = await createEnrollment(client, "A", { personId: "p1", courseId: "c1" });
@@ -187,11 +199,21 @@ describe("contratos", () => {
     const k = await signContract(client, "A", "k1", { signedBy: "pai", signedVia: "digital" });
     expect(k.status).toBe("ACTIVE");
   });
-  it("signContract exige DRAFT (row vazia)", async () => {
-    const { client } = fakeClient(() => []);
+  it("signContract exige DRAFT (row vazia no UPDATE)", async () => {
+    const { client } = fakeClient((q) =>
+      q.text.startsWith("UPDATE contracts SET status = 'ACTIVE'")
+        ? []
+        : [CONTRACT({ status: "ACTIVE" })],
+    );
     await expect(
       signContract(client, "A", "k1", { signedBy: "pai", signedVia: "digital" }),
     ).rejects.toBeInstanceOf(ContractRuleError);
+  });
+  it("signContract inexistente/cross-tenant → 404 antes do UPDATE", async () => {
+    const { client } = fakeClient(() => []);
+    await expect(
+      signContract(client, "A", "k1", { signedBy: "pai", signedVia: "digital" }),
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
   it("signContract exige signedBy/signedVia", async () => {
     const { client } = fakeClient(() => [CONTRACT()]);

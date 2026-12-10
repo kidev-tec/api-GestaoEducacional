@@ -59,13 +59,22 @@ export async function createEnrollment(
 ): Promise<Enrollment> {
   if (!input.personId) throw new EnrollmentRuleError("personId required");
   if (!input.courseId) throw new EnrollmentRuleError("courseId required");
-  const r = await c.query(
-    `INSERT INTO course_enrollments (id, tenant_id, person_id, guardian_person_id, course_id, class_id)
-     VALUES ($1,$2,$3,NULL,$4,$5)
-     RETURNING id, tenant_id, course_id, person_id, status`,
-    [randomUUID(), tenantId, input.personId, input.courseId, input.classId ?? null],
-  );
-  return toEnrollment(r.rows[0] as EnrollmentRow);
+  try {
+    const r = await c.query(
+      `INSERT INTO course_enrollments (id, tenant_id, person_id, guardian_person_id, course_id, class_id)
+       VALUES ($1,$2,$3,NULL,$4,$5)
+       RETURNING id, tenant_id, course_id, person_id, status`,
+      [randomUUID(), tenantId, input.personId, input.courseId, input.classId ?? null],
+    );
+    return toEnrollment(r.rows[0] as EnrollmentRow);
+  } catch (e) {
+    // FK 23503 (person/course/class inexistente) → erro tipado 422, nunca 500
+    if ((e as { code?: string }).code === "23503")
+      throw new EnrollmentRuleError(
+        "personId/courseId/classId devem referenciar registros existentes",
+      );
+    throw e;
+  }
 }
 
 export async function getEnrollment(c: Pg, tenantId: string, id: string): Promise<Enrollment> {
@@ -200,6 +209,8 @@ export async function signContract(
 ): Promise<Contract> {
   if (!input.signedBy?.trim()) throw new ContractRuleError("signedBy required");
   if (!input.signedVia?.trim()) throw new ContractRuleError("signedVia required");
+  // 404 (inexistente/cross-tenant) antes do UPDATE — nunca 422 genérico
+  await getContract(c, tenantId, id);
   const r = await c.query(
     `UPDATE contracts SET status = 'ACTIVE', signed_by = $3, signed_via = $4, signed_at = now()
      WHERE tenant_id = $1 AND id = $2 AND status = 'DRAFT'
