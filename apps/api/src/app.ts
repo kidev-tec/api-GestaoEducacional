@@ -88,6 +88,7 @@ import {
   listContractTuitions,
   mapInstallmentError,
 } from "../../../packages/infra/src/contract-installments.js";
+import { getContractAging } from "../../../packages/infra/src/contract-aging.js";
 import {
   emitEnrollmentCreated,
   emitEnrollmentStatusChanged,
@@ -4937,6 +4938,30 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
         const contract = await getContract(opts.pool, request.tenantId, id);
         const tuitions = await listContractTuitions(opts.pool, request.tenantId, id);
         return reply.send({ ...contract, tuitions });
+      } catch (e) {
+        return sendF3Error(reply, e, mapEnrollmentError);
+      }
+    },
+  );
+
+  // F3-5 — aging/inadimplência por contrato (SPEC-F3 §5): buckets por tuition
+  // vencida não paga; 404 uniforme cross-tenant/inexistente.
+  app.get(
+    "/v1/contracts/:id/aging",
+    {
+      schema: {
+        description: "Aging de inadimplência do contrato (buckets 0-15/16-30/31-60/60+)",
+        params: {
+          type: "object",
+          required: ["id"],
+          properties: { id: { type: "string", format: "uuid" } },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      try {
+        return reply.send(await getContractAging(opts.pool, request.tenantId, id));
       } catch (e) {
         return sendF3Error(reply, e, mapEnrollmentError);
       }
