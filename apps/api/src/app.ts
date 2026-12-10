@@ -88,6 +88,14 @@ import {
   listContractTuitions,
   mapInstallmentError,
 } from "../../../packages/infra/src/contract-installments.js";
+import {
+  emitEnrollmentCreated,
+  emitEnrollmentStatusChanged,
+  emitContractCreated,
+  emitContractSigned,
+  emitContractSuperseded,
+  emitContractInstallmentsGenerated,
+} from "../../../packages/infra/src/contract-events.js";
 
 import { resolveRequestId, safeLogLine } from "./obs.js";
 import {
@@ -4697,9 +4705,12 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     async (request, reply) => {
       const body = request.body as { personId: string; courseId: string; classId?: string };
       try {
-        const enrollment = await withTransaction(opts.pool, (c) =>
-          createCourseEnrollment(c, request.tenantId, body),
-        );
+        const enrollment = await withTransaction(opts.pool, async (c) => {
+          const created = await createCourseEnrollment(c, request.tenantId, body);
+          // F3-4: evento na MESMA transação do write — rollback elimina os dois
+          await emitEnrollmentCreated(c, created);
+          return created;
+        });
         return reply.status(201).send(enrollment);
       } catch (e) {
         return sendF3Error(reply, e, mapEnrollmentError);
@@ -4747,9 +4758,22 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       const { id } = request.params as { id: string };
       const body = request.body as { to: EnrollmentStatus; reason?: string };
       try {
-        const enrollment = await withTransaction(opts.pool, (c) =>
-          transitionCourseEnrollment(c, request.tenantId, id, body.to, body.reason),
-        );
+        const enrollment = await withTransaction(opts.pool, async (c) => {
+          const before = await getCourseEnrollment(c, request.tenantId, id);
+          const after = await transitionCourseEnrollment(
+            c,
+            request.tenantId,
+            id,
+            body.to,
+            body.reason,
+          );
+          await emitEnrollmentStatusChanged(c, request.tenantId, {
+            id,
+            from: before.status,
+            to: after.status,
+          });
+          return after;
+        });
         return reply.send(enrollment);
       } catch (e) {
         return sendF3Error(reply, e, mapEnrollmentError);
@@ -4776,9 +4800,11 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       const { id } = request.params as { id: string };
       const { terms } = request.body as { terms: ContractTerms };
       try {
-        const contract = await withTransaction(opts.pool, (c) =>
-          createContract(c, request.tenantId, id, terms),
-        );
+        const contract = await withTransaction(opts.pool, async (c) => {
+          const created = await createContract(c, request.tenantId, id, terms);
+          await emitContractCreated(c, created);
+          return created;
+        });
         return reply.status(201).send(contract);
       } catch (e) {
         return sendF3Error(reply, e, mapEnrollmentError);
@@ -4809,9 +4835,11 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       const { id } = request.params as { id: string };
       const body = request.body as { signedBy: string; signedVia: string };
       try {
-        const contract = await withTransaction(opts.pool, (c) =>
-          signContract(c, request.tenantId, id, body),
-        );
+        const contract = await withTransaction(opts.pool, async (c) => {
+          const signed = await signContract(c, request.tenantId, id, body);
+          await emitContractSigned(c, signed, body.signedBy, body.signedVia);
+          return signed;
+        });
         return reply.send(contract);
       } catch (e) {
         return sendF3Error(reply, e, mapEnrollmentError);
@@ -4842,9 +4870,11 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       const { id } = request.params as { id: string };
       const { terms } = request.body as { terms: ContractTerms };
       try {
-        const contract = await withTransaction(opts.pool, (c) =>
-          supersedeContract(c, request.tenantId, id, terms),
-        );
+        const contract = await withTransaction(opts.pool, async (c) => {
+          const next = await supersedeContract(c, request.tenantId, id, terms);
+          await emitContractSuperseded(c, next, { id, version: next.version - 1 });
+          return next;
+        });
         return reply.status(201).send(contract);
       } catch (e) {
         return sendF3Error(reply, e, mapEnrollmentError);
@@ -4869,9 +4899,19 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
       const { id } = request.params as { id: string };
       try {
         const replay = await hasContractInstallments(opts.pool, request.tenantId, id);
-        const installments = await withTransaction(opts.pool, (c) =>
-          generateContractInstallments(c, request.tenantId, id),
-        );
+        const installments = await withTransaction(opts.pool, async (c) => {
+          const batch = await generateContractInstallments(c, request.tenantId, id);
+          const k = await getContract(c, request.tenantId, id);
+          // eventId determinístico: replay do POST reenfileira o mesmo id → dedupe
+          await emitContractInstallmentsGenerated(
+            c,
+            request.tenantId,
+            id,
+            batch.length,
+            k.terms.totalCents,
+          );
+          return batch;
+        });
         return reply.status(replay ? 200 : 201).send({ installments });
       } catch (e) {
         return sendF3Error(reply, e, mapInstallmentError);

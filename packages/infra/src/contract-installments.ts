@@ -74,7 +74,7 @@ function validateTerms(terms: ContractTerms, payable: number) {
 }
 
 /** UUID determinístico (formato v5-like) a partir de sha1 — id estável do plan adaptador. */
-function deterministicUuid(seed: string): string {
+export function deterministicUuid(seed: string): string {
   const h = createHash("sha1").update(seed).digest("hex");
   const b = `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
   return b;
