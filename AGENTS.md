@@ -47,7 +47,7 @@ Conventional Commits (`feat(finance): ...`), PR pequeno, descrição em PT-BR, l
 
 ## Comandos de governança (já existentes)
 
-`python scripts/validate_kit.py`
+`python3 scripts/validate_kit.py`
 
 **Comandos confirmados nos manifests:** `npm ci` (Node 22), `npm run typecheck`, `npm test`, `npm run dev -w @erp/api` (requer ambiente PostgreSQL configurado), `node scripts/audit-dod.mjs --full`. Para cobertura explícita da API: `npm test -w @erp/api -- --coverage`. A configuração de cobertura não prova execução ou aprovação. Build/lint dedicados: verificar manifests antes de executar; registrar `NOT RUN` se indisponíveis.
 
