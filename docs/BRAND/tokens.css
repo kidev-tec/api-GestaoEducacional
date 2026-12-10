@@ -1,16 +1,41 @@
 /* DRAFT: base semantic tokens derived from DESIGN_TOKENS.json. Treat JSON as source of truth. */
-:root, [data-theme="light"] {
-  --color-bg: #F7F9FC; --color-surface:#FFFFFF;
-  --color-text:#14243A; --color-muted:#40546A; --color-border:#C6D2DE;
-  --color-primary:#086B72; --color-on-primary:#FFFFFF;
-  --color-focus:#6254C7; --color-danger:#A52531; --color-success:#176B4B;
-  --radius-md:10px; --radius-lg:14px; --spacing-unit:4px;
+:root,
+[data-theme="light"] {
+  --color-bg: #f7f9fc;
+  --color-surface: #ffffff;
+  --color-text: #14243a;
+  --color-muted: #40546a;
+  --color-border: #c6d2de;
+  --color-primary: #086b72;
+  --color-on-primary: #ffffff;
+  --color-focus: #6254c7;
+  --color-danger: #a52531;
+  --color-success: #176b4b;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --spacing-unit: 4px;
 }
 [data-theme="dark"] {
-  --color-bg: #0C1423; --color-surface:#152235;
-  --color-text:#F2F6FA; --color-muted:#D0DEE9; --color-border:#506981;
-  --color-primary:#63CFD1; --color-on-primary:#0B1A23;
-  --color-focus:#D0C8FF; --color-danger:#FF8994; --color-success:#77D9AE;
+  --color-bg: #0c1423;
+  --color-surface: #152235;
+  --color-text: #f2f6fa;
+  --color-muted: #d0dee9;
+  --color-border: #506981;
+  --color-primary: #63cfd1;
+  --color-on-primary: #0b1a23;
+  --color-focus: #d0c8ff;
+  --color-danger: #ff8994;
+  --color-success: #77d9ae;
 }
-:focus-visible{outline:3px solid var(--color-focus);outline-offset:2px}
-@media (prefers-reduced-motion: reduce) {*, *::before, *::after { animation-duration:0.01ms!important;transition-duration:0.01ms!important; }}
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    transition-duration: 0.01ms;
+  }
+}

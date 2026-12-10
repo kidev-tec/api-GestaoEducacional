@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 1,
+  "project": "KIDEV Gestão Educacional",
+  "status": "DRAFT",
+  "asOf": "2026-12-07",
+  "scope": {
+    "repositories": [
+      "https://github.com/kidev-tec/api-GestaoEducacional",
+      "https://github.com/kidev-tec/site-GestaoEducacional",
+      "https://github.com/kidev-tec/app-GestaoEducacional"
+    ],
+    "excluded": ["Agenva", "site-kidev"]
+  },
+  "entrypoints": [
+    "AGENTS.md",
+    "MOC.md",
+    "ARCHITECTURE.md",
+    "DESIGN.md",
+    "docs/GOVERNANCE/THREE_CONTRACTS_STANDARD.md",
+    "docs/GOVERNANCE/QUALITY_GATES_100.md",
+    "docs/GOVERNANCE/AUTONOMY_POLICY.md",
+    "specs/traceability.json",
+    "context/foundation-readiness.md",
+    "context/manifest.schema.json"
+  ],
+  "contracts": {
+    "DES": {
+      "status": "PARTIAL",
+      "figma": "https://www.figma.com/design/0cdOykyAtBsSdtayWGt9cF",
+      "pages": {
+        "foundation": "0:1",
+        "screens": "5:8",
+        "components": "11:292",
+        "handoff": "11:293"
+      },
+      "screenIds": ["6:40", "6:228", "6:395", "8:255", "8:290"],
+      "source": "https://github.com/kidev-tec/site-GestaoEducacional/blob/main/docs/BRAND/DESIGN_TOKENS.json",
+      "actualCss": "https://github.com/kidev-tec/site-GestaoEducacional/blob/main/packages/tokens/src/tokens.css",
+      "blockers": [
+        "TOKEN_DRIFT",
+        "VARIANTS_INCOMPLETE",
+        "PROTOTYPES_INCOMPLETE",
+        "RESPONSIVE_AND_WCAG_UNVERIFIED",
+        "CODE_CONNECT_UNVERIFIED",
+        "COMMERCIAL_WORKSPACE_UNVERIFIED"
+      ]
+    },
+    "API": {
+      "status": "PARTIAL",
+      "source": "/openapi.json",
+      "consumerSnapshot": "https://github.com/kidev-tec/site-GestaoEducacional/blob/main/apps/web/src/api-client/openapi.snapshot.json",
+      "snapshotBlob": "879755176d475d2a5e3135f082ff005fac53935b",
+      "blockers": [
+        "RUNTIME_SNAPSHOT_DRIFT_UNVERIFIED",
+        "TYPED_SDK_PENDING",
+        "RELEASE_VERSION_PINNING",
+        "INTEGRATED_STAGING_UNVERIFIED"
+      ]
+    },
+    "REG": {
+      "status": "LEGAL_REVIEW_REQUIRED",
+      "source": "docs/GOVERNANCE/THREE_CONTRACTS_STANDARD.md",
+      "discovery": "https://github.com/ctresb/leis",
+      "ids": ["REG-01", "REG-02", "REG-03", "REG-04", "REG-05", "REG-06"],
+      "blockers": ["APPLICABILITY_AND_OFFICIAL_SOURCE_REVIEW", "QUALIFIED_HUMAN_APPROVAL"]
+    }
+  },
+  "evidence": [
+    {
+      "id": "CI-API-47931792944",
+      "status": "PASS",
+      "commit": "1cf76ebf1ec175abd8b2e0d702d60d60f2172f34",
+      "url": "https://github.com/kidev-tec/api-GestaoEducacional/actions/runs/47931792944",
+      "scope": "Existing CI workflow only; explicit full API coverage not established"
+    },
+    {
+      "id": "FIGMA-GEOMETRY-20261207",
+      "status": "PASS",
+      "url": "https://www.figma.com/design/0cdOykyAtBsSdtayWGt9cF",
+      "scope": "Current static Figma hierarchy: 240/240 audited text sizes bound, no sibling intersections or overflow; not responsive/WCAG verification"
+    },
+    {
+      "id": "CI-WEB-47932569344",
+      "status": "PASS",
+      "commit": "0a2d52e9122b116dd0b5f83023f6f07d0495f707",
+      "url": "https://github.com/kidev-tec/site-GestaoEducacional/actions/runs/47932569344",
+      "scope": "Existing web CI, not full commercial gates"
+    },
+    {
+      "id": "CI-DESKTOP-47932578165",
+      "status": "PASS",
+      "commit": "d773b7849afdc8ce46a8c3ce4546e7872dd0a6eb",
+      "url": "https://github.com/kidev-tec/app-GestaoEducacional/actions/runs/47932578165",
+      "scope": "Existing desktop CI, web dependency not immutable"
+    }
+  ],
+  "approval": {
+    "foundation": "BLOCKED",
+    "masterPrompt": "BLOCKED",
+    "production": "BLOCKED",
+    "rule": "Foundation candidate records structural gaps and executable checks; freeze approval requires passing structural gates and independent review. Commercial release remains separately blocked by applicable DES/API/REG and all product gates."
+  },
+  "foundationReadiness": {
+    "status": "CANDIDATE",
+    "scope": "Structural baseline only, not product or regulatory approval",
+    "required": [
+      "CONTEXT_SCHEMA_AND_REFERENCES",
+      "REPRODUCIBLE_COMMANDS",
+      "CURRENT_CI",
+      "DESIGN_HANDOFF_AND_TOKEN_DECISION",
+      "INDEPENDENT_REVIEW"
+    ],
+    "deferredToEvolution": [
+      "FULL_PRODUCT_SCREENS_AND_VARIANTS",
+      "FULL_SDK_AND_RUNTIME_CONTRACT",
+      "COMMERCIAL_DEPLOY_AND_INSTALLERS",
+      "WCAG_RUNTIME_VALIDATION",
+      "LEGAL_APPLICABILITY_AND_APPROVAL",
+      "PILOT_AND_COMMERCIAL_RELEASE"
+    ],
+    "prerequisiteDecisions": [
+      "DESIGN_TOKEN_SOURCE_APPROVAL",
+      "COMMERCIAL_FIGMA_WORKSPACE_BEFORE_PUBLICATION"
+    ],
+    "review": "NOT_RUN"
+  }
+}

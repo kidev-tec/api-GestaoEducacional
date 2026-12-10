@@ -5,25 +5,25 @@
  * então re-executar no boot é seguro. Tenants seed: igual test-db (A/B/C em dev;
  * produção cria tenants próprios via CP futura — seed só roda se tabela vazia).
  */
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { Pool } from 'pg';
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Pool } from "pg";
 
 const DATABASE_URL = process.env.DATABASE_URL;
 if (!DATABASE_URL) {
-  console.error('DATABASE_URL é obrigatório para rodar migrations.');
+  console.error("DATABASE_URL é obrigatório para rodar migrations.");
   process.exit(1);
 }
 
 function findMigrationsDir(startDir: string): string {
   let dir = startDir;
   for (let i = 0; i < 6; i++) {
-    const candidate = join(dir, 'packages', 'infra', 'migrations');
+    const candidate = join(dir, "packages", "infra", "migrations");
     try {
       readdirSync(candidate);
       return candidate;
     } catch {
-      dir = join(dir, '..');
+      dir = join(dir, "..");
     }
   }
   throw new Error(`migrations não encontradas a partir de ${startDir}`);
@@ -34,7 +34,7 @@ try {
   // Postgres no compose aceita a porta antes de estar pronto (initdb) — retry com backoff
   for (let attempt = 1, delays = [1, 2, 4, 8, 15] as const; ; attempt++) {
     try {
-      await pool.query('SELECT 1');
+      await pool.query("SELECT 1");
       break;
     } catch (e) {
       if (attempt > delays.length) throw e;
@@ -44,9 +44,11 @@ try {
     }
   }
   const dir = findMigrationsDir(process.cwd());
-  const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+  const files = readdirSync(dir)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
   for (const f of files) {
-    const sql = readFileSync(join(dir, f), 'utf-8');
+    const sql = readFileSync(join(dir, f), "utf-8");
     // Arquivo inteiro em um pool.query: multi-statement funciona no pg (simple query protocol).
     // Migrations são idempotentes por design (IF NOT EXISTS / DO NOTHING).
     await pool.query(sql);
@@ -55,7 +57,7 @@ try {
   console.log(`[migrate] ${files.length} migrations aplicadas`);
   process.exit(0);
 } catch (e) {
-  console.error('[migrate] FALHOU:', e instanceof Error ? e.message : e);
+  console.error("[migrate] FALHOU:", e instanceof Error ? e.message : e);
   process.exit(1);
 } finally {
   await pool.end();

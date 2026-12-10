@@ -2,7 +2,7 @@
  * E07-B — Integridade financeira (SPEC-E07-B-integrity-v1 FROZEN).
  * Checks estruturais append-only do ledger por tenant. Só REPORTA — nunca repara.
  */
-import type { Queryable } from './plan-repositories.js';
+import type { Queryable } from "./plan-repositories.js";
 
 export interface IntegrityCheck {
   reversal_target_missing: number;
@@ -10,7 +10,7 @@ export interface IntegrityCheck {
   reversal_chain: number;
   duplicate_reversal: number;
   idempotency_orphan: number;
-  balanced_check: 'pass' | 'fail' | 'not_applicable';
+  balanced_check: "pass" | "fail" | "not_applicable";
   unbalanced_entries?: number;
 }
 
@@ -22,7 +22,10 @@ export interface IntegrityReport {
 
 type Row = Record<string, unknown>;
 
-export async function financeIntegrity(client: Queryable, tenantId: string): Promise<IntegrityReport> {
+export async function financeIntegrity(
+  client: Queryable,
+  tenantId: string,
+): Promise<IntegrityReport> {
   const sample: Record<string, string[]> = {};
 
   // RF-01a: REVERSAL fantasma — reverses inexistente ou de outro tenant
@@ -75,8 +78,11 @@ export async function financeIntegrity(client: Queryable, tenantId: string): Pro
     `SELECT COUNT(*)::int AS total, COUNT(account)::int AS with_account FROM ledger_entries WHERE tenant_id = $1`,
     [tenantId],
   );
-  const { total, with_account: withAccount } = usage.rows[0] as { total: number; with_account: number };
-  let balancedCheck: IntegrityCheck['balanced_check'] = 'not_applicable';
+  const { total, with_account: withAccount } = usage.rows[0] as {
+    total: number;
+    with_account: number;
+  };
+  let balancedCheck: IntegrityCheck["balanced_check"] = "not_applicable";
   let unbalanced: number | undefined;
   if (total > 0 && withAccount === total) {
     const unbal = await client.query(
@@ -86,8 +92,9 @@ export async function financeIntegrity(client: Queryable, tenantId: string): Pro
       [tenantId],
     );
     unbalanced = (unbal.rows as Row[]).length;
-    balancedCheck = unbalanced === 0 ? 'pass' : 'fail';
-    if (unbalanced > 0) sample.unbalanced_entries = (unbal.rows as Row[]).map((r) => String(r.doc_id)).slice(0, 5);
+    balancedCheck = unbalanced === 0 ? "pass" : "fail";
+    if (unbalanced > 0)
+      sample.unbalanced_entries = (unbal.rows as Row[]).map((r) => String(r.doc_id)).slice(0, 5);
   }
 
   const counts: IntegrityCheck = {
@@ -105,6 +112,6 @@ export async function financeIntegrity(client: Queryable, tenantId: string): Pro
     counts.reversal_chain === 0 &&
     counts.duplicate_reversal === 0 &&
     counts.idempotency_orphan === 0 &&
-    balancedCheck !== 'fail';
+    balancedCheck !== "fail";
   return { healthy, checks: counts, sample };
 }

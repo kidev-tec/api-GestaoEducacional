@@ -1,6 +1,6 @@
 # AGENTS.md — Constituição dos agentes do ERP Educacional
 
-Leia primeiro este arquivo. Este repositório contém instruções e backlog; **não assuma que há aplicação executável**.
+Leia primeiro este arquivo. Este repositório contém uma API implementada em evolução (Fastify/TypeScript/PostgreSQL, npm workspaces), além de instruções e backlog. Não confunda código existente com prontidão comercial; confira o commit, os scripts e os gates atuais.
 
 ## Missão
 
@@ -49,9 +49,13 @@ Conventional Commits (`feat(finance): ...`), PR pequeno, descrição em PT-BR, l
 
 `python scripts/validate_kit.py`
 
-**Build/test/lint da aplicação:** não definidos até seleção formal do stack; registrar `NOT RUN` quando inexistentes.
+**Comandos confirmados nos manifests:** `npm ci` (Node 22), `npm run typecheck`, `npm test`, `npm run dev -w @erp/api` (requer ambiente PostgreSQL configurado), `node scripts/audit-dod.mjs --full`. Para cobertura explícita da API: `npm test -w @erp/api -- --coverage`. A configuração de cobertura não prova execução ou aprovação. Build/lint dedicados: verificar manifests antes de executar; registrar `NOT RUN` se indisponíveis.
 
 ## Contexto canônico
+
+Entrada estruturada: `context/manifest.json`; valide com `npm run context:validate`. `npm run setup`, `npm run doctor` e `npm run verify` fornecem a interface de fundação. Leia `context/foundation-readiness.md` para distinguir freeze estrutural de release comercial.
+
+Proposta integrada DES/API/REG: `docs/GOVERNANCE/THREE_CONTRACTS_STANDARD.md` (DRAFT até aprovação). Figma handoff: https://www.figma.com/design/0cdOykyAtBsSdtayWGt9cF?node-id=11-299. Utilize as referências como contexto de refinamento, não como autorização de implementação de specs DRAFT. Verifique divergências de tokens e mapeamentos antes de aprovar UI.
 
 `ARCHITECTURE.md` (contrato estrutural) e `DESIGN.md` (contrato de experiência) devem ser lidos antes de modificar código ou UI. Ambos estão `DRAFT`; ADRs e specs `APPROVED` prevalecem sobre propostas conflitantes, conforme a hierarquia acima.
 

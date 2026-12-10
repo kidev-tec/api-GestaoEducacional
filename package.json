@@ -6,11 +6,19 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "npm test --workspaces --if-present",
-    "typecheck": "tsc -p apps/api --noEmit"
+    "test": "npm run context:validate && npm test --workspaces --if-present",
+    "typecheck": "tsc -p apps/api --noEmit",
+    "context:validate": "node scripts/validate-foundation.mjs",
+    "setup": "npm ci",
+    "doctor": "node scripts/doctor.mjs",
+    "verify": "npm run doctor && npm run typecheck && npm test && python3 scripts/validate_kit.py && node scripts/audit-dod.mjs --full"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.3.4",
+    "@cyclonedx/cyclonedx-npm": "^7.0.1",
     "@vitest/coverage-v8": "^3.2.4",
+    "ajv": "8.20.0",
+    "license-checker": "^25.0.1",
     "typescript": "^5.8.3",
     "vitest": "^3.2.4"
   }

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Contribuição
+    url: https://github.com/kidev-tec/api-GestaoEducacional/blob/main/.github/CONTRIBUTING.md
+    about: Como contribuir — setup, fluxo de branch/PR e gates obrigatórios.
+  - name: Segurança
+    url: https://github.com/kidev-tec/api-GestaoEducacional/blob/main/.github/SECURITY.md
+    about: Vulnerabilidades NÃO são reportadas em issues públicas — use o canal em SECURITY.md.
+  - name: Suporte
+    url: https://github.com/kidev-tec/api-GestaoEducacional/blob/main/.github/SUPPORT.md
+    about: Dúvidas e bugs — abra uma issue usando os formulários deste repo.
