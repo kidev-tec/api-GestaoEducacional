@@ -3,6 +3,11 @@
 -- usada por repositories/class/attendance/commission/subscription-transition.
 -- Padrão do repo: FKs compostas incluem tenant_id; ADD CONSTRAINT sempre guardado
 -- por DO block (2ª passada do startTestDb prova idempotência).
+-- F3-A01: class_id com FK composta (tenant_id, class_id) → classes — criação com
+-- turma de outro tenant cai em 23503 → 422 tipado, nunca aceita silenciosa.
+-- F3-A02: guardian com ON DELETE RESTRICT — SET NULL numa FK composta tenta
+-- anular tenant_id (NOT NULL) e explode com 23502 confuso; RESTRICT é a semântica
+-- coerente com tenant_id obrigatório.
 CREATE TABLE IF NOT EXISTS course_enrollments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id TEXT NOT NULL REFERENCES tenants(id),
@@ -17,10 +22,42 @@ CREATE TABLE IF NOT EXISTS course_enrollments (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (tenant_id, id),
   FOREIGN KEY (tenant_id, person_id) REFERENCES people(tenant_id, id) ON DELETE RESTRICT,
-  FOREIGN KEY (tenant_id, guardian_person_id) REFERENCES people(tenant_id, id) ON DELETE SET NULL,
-  FOREIGN KEY (tenant_id, course_id) REFERENCES courses(tenant_id, id) ON DELETE RESTRICT
+  CONSTRAINT fk_course_enrollments_guardian
+    FOREIGN KEY (tenant_id, guardian_person_id) REFERENCES people(tenant_id, id) ON DELETE RESTRICT,
+  FOREIGN KEY (tenant_id, course_id) REFERENCES courses(tenant_id, id) ON DELETE RESTRICT,
+  CONSTRAINT fk_course_enrollments_class
+    FOREIGN KEY (tenant_id, class_id) REFERENCES classes(tenant_id, id) ON DELETE RESTRICT
 );
 CREATE INDEX IF NOT EXISTS idx_course_enrollments_tenant ON course_enrollments (tenant_id);
+
+-- F3-A01 (BDs já criados com 029 anterior): adiciona FK composta de class_id se ausente.
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint c
+    JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+    WHERE c.conrelid = 'course_enrollments'::regclass
+      AND c.contype = 'f' AND a.attname = 'class_id'
+  ) THEN
+    ALTER TABLE course_enrollments ADD CONSTRAINT fk_course_enrollments_class
+      FOREIGN KEY (tenant_id, class_id) REFERENCES classes(tenant_id, id) ON DELETE RESTRICT;
+  END IF;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- F3-A02 (BDs já criados com 029 anterior): troca FK de guardian de SET NULL p/ RESTRICT.
+DO $$
+DECLARE fkname text;
+BEGIN
+  SELECT c.conname INTO fkname
+  FROM pg_constraint c
+  JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+  WHERE c.conrelid = 'course_enrollments'::regclass
+    AND c.contype = 'f' AND a.attname = 'guardian_person_id' AND c.confdeltype = 'a';
+  IF fkname IS NOT NULL THEN
+    EXECUTE format('ALTER TABLE course_enrollments DROP CONSTRAINT %I', fkname);
+    ALTER TABLE course_enrollments ADD CONSTRAINT fk_course_enrollments_guardian
+      FOREIGN KEY (tenant_id, guardian_person_id) REFERENCES people(tenant_id, id) ON DELETE RESTRICT;
+  END IF;
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 CREATE TABLE IF NOT EXISTS contracts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

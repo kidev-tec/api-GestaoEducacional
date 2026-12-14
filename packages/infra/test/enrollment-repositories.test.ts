@@ -144,6 +144,31 @@ describe("getEnrollment / transitionEnrollment", () => {
     const e = await transitionEnrollment(client, "A", "e1", "CANCELED", "desistiu");
     expect(e.id).toBe("e1");
   });
+
+  // F3-A09 — transição condicional: UPDATE ... WHERE status = esperado; status
+  // mudou entre a leitura e o write (concorrência) → VersionConflictError 409,
+  // nunca um UPDATE cego por cima do estado novo.
+  describe("F3-A09: UPDATE condicional (WHERE status=esperado)", () => {
+    it("SQL do UPDATE carrega AND status = <esperado>", async () => {
+      const { client, queries } = fakeClient((q) =>
+        q.text.includes("FROM contracts") ? [{}] : [ENROLLMENT],
+      );
+      await transitionEnrollment(client, "A", "e1", "ACTIVE");
+      const upd = queries.find((q) => q.text.startsWith("UPDATE course_enrollments"));
+      expect(upd?.text).toContain("AND status = $5");
+      expect(upd?.values[4]).toBe("DRAFT");
+    });
+    it("UPDATE afetou 0 linhas (status mudou na corrida) → VersionConflictError", async () => {
+      const { client } = fakeClient((q) => {
+        if (q.text.startsWith("UPDATE course_enrollments")) return [];
+        if (q.text.includes("FROM contracts")) return [{}];
+        return [ENROLLMENT];
+      });
+      await expect(transitionEnrollment(client, "A", "e1", "ACTIVE")).rejects.toBeInstanceOf(
+        VersionConflictError,
+      );
+    });
+  });
 });
 
 describe("contratos", () => {
@@ -227,6 +252,9 @@ describe("contratos", () => {
         throw Object.assign(new Error("dup"), { code: "23505" });
       }
       if (q.text.startsWith("SELECT id, tenant_id")) return [CONTRACT({ status: "ACTIVE" })];
+      if (q.text.startsWith("SELECT signed_by"))
+        return [{ signed_by: "pai", signed_via: "digital" }];
+      if (q.text.startsWith("UPDATE contracts SET status = 'SUPERSEDED'")) return [{}];
       return [];
     });
     await expect(supersedeContract(client, "A", "k1", TERMS)).rejects.toBeInstanceOf(
@@ -240,6 +268,9 @@ describe("contratos", () => {
         throw Object.assign(new Error("connection failure"), { code: "08006" });
       }
       if (q.text.startsWith("SELECT id, tenant_id")) return [CONTRACT({ status: "ACTIVE" })];
+      if (q.text.startsWith("SELECT signed_by"))
+        return [{ signed_by: "pai", signed_via: "digital" }];
+      if (q.text.startsWith("UPDATE contracts SET status = 'SUPERSEDED'")) return [{}];
       return [];
     });
     await expect(supersedeContract(client, "A", "k1", TERMS)).rejects.toMatchObject({
@@ -278,16 +309,53 @@ describe("contratos", () => {
     ).rejects.toBeInstanceOf(ContractRuleError);
   });
   it("supersede cria v2 e marca v1 SUPERSEDED", async () => {
-    const rows: Record<string, unknown>[] = [CONTRACT({ status: "ACTIVE" })];
+    const rows: Record<string, unknown>[] = [
+      CONTRACT({ status: "ACTIVE", signed_by: "pai", signed_via: "digital" }),
+    ];
     const { client } = fakeClient((q) => {
       if (q.text.startsWith("UPDATE contracts SET status = 'SUPERSEDED'")) return [{}];
-      if (q.text.startsWith("INSERT INTO contracts")) return [CONTRACT({ version: 2, id: "k2" })];
+      if (q.text.startsWith("INSERT INTO contracts"))
+        return [CONTRACT({ version: 2, id: "k2", status: "ACTIVE" })];
       if (q.text.includes("SELECT 1 FROM contracts WHERE enrollment_id")) return [];
       return rows;
     });
     const k = await supersedeContract(client, "A", "k1", { ...TERMS, totalCents: 90000 });
     expect(k.version).toBe(2);
   });
+
+  // F3-A04 — substituição atômica: invariante "nunca zero contrato ACTIVE por
+  // matrícula com contrato vigente" → nova versão nasce ACTIVE na MESMA tx.
+  describe("F3-A04: supersede nasce ACTIVE (invariante 1 ACTIVE por matrícula)", () => {
+    const signed = () => CONTRACT({ status: "ACTIVE", signed_by: "pai", signed_via: "digital" });
+    it("v2 retorna status ACTIVE (não DRAFT)", async () => {
+      const { client } = fakeClient((q) => {
+        if (q.text.startsWith("UPDATE contracts SET status = 'SUPERSEDED'")) return [{}];
+        if (q.text.startsWith("INSERT INTO contracts"))
+          return [CONTRACT({ version: 2, id: "k2", status: "ACTIVE" })];
+        if (q.text.includes("SELECT 1 FROM contracts WHERE enrollment_id")) return [];
+        return [signed()];
+      });
+      const k = await supersedeContract(client, "A", "k1", TERMS);
+      expect(k.status).toBe("ACTIVE");
+    });
+    it("INSERT grava ACTIVE + herda assinatura (signed_by/signed_via/signed_at)", async () => {
+      const { client, queries } = fakeClient((q) => {
+        if (q.text.startsWith("UPDATE contracts SET status = 'SUPERSEDED'")) return [{}];
+        if (q.text.startsWith("INSERT INTO contracts"))
+          return [CONTRACT({ version: 2, id: "k2", status: "ACTIVE" })];
+        if (q.text.includes("SELECT 1 FROM contracts WHERE enrollment_id")) return [];
+        return [signed()];
+      });
+      await supersedeContract(client, "A", "k1", TERMS);
+      const ins = queries.find((q) => q.text.startsWith("INSERT INTO contracts"));
+      expect(ins?.text).toContain("'ACTIVE'");
+      expect(ins?.text).toContain("signed_by");
+      expect(ins?.text).toContain("signed_at");
+      expect(ins?.values).toContain("pai");
+      expect(ins?.values).toContain("digital");
+    });
+  });
+
   it("supersede exige ACTIVE (422)", async () => {
     const { client } = fakeClient(() => [CONTRACT({ status: "DRAFT" })]);
     await expect(supersedeContract(client, "A", "k1", TERMS)).rejects.toBeInstanceOf(

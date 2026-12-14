@@ -164,14 +164,15 @@ describe("F3-4 eventos outbox transacionais", () => {
     });
     expect(k2.statusCode, k2.body).toBe(201);
     const k2Id = (k2.json() as { id: string }).id;
-    // v2 assinado → volta a ter contrato ACTIVE (pré-condição do ACTIVE da matrícula)
+    // F3-A04: v2 nasce ACTIVE (herda assinatura) — sign em v2 agora é 422
+    // (não está mais em DRAFT), e a matrícula segue com contrato vigente.
     const signed2 = await app.inject({
       method: "POST",
       url: `/v1/contracts/${k2Id}/sign`,
       headers: H(),
       payload: { signedBy: "Responsável", signedVia: "PORTAL" },
     });
-    expect(signed2.statusCode, signed2.body).toBe(200);
+    expect(signed2.statusCode, signed2.body).toBe(422);
 
     // transition DRAFT→ACTIVE (contrato vigente existe) → status_changed
     const tr = await app.inject({

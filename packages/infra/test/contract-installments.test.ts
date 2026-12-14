@@ -45,6 +45,7 @@ const CONTRACT_JOIN = {
   terms: TERMS,
   created_at: "2026-12-10T10:00:00Z",
   person_id: "p1",
+  status: "ACTIVE",
 };
 
 describe("splitEvenlyHalfEven (propriedades)", () => {
@@ -87,6 +88,32 @@ describe("generateContractInstallments", () => {
     await expect(generateContractInstallments(client, "A", "x")).rejects.toBeInstanceOf(
       NotFoundError,
     );
+  });
+
+  // F3-A03 — ciclo financeiro: só contrato ACTIVE gera parcelas.
+  describe("F3-A03: gate de status ACTIVE (rejeita DRAFT/CANCELED/SUPERSEDED)", () => {
+    for (const status of ["DRAFT", "CANCELED", "SUPERSEDED"] as const) {
+      it(`status ${status} → ContractRuleError (422), mesmo com tuitions pré-existentes`, async () => {
+        const { client, queries } = fakeClient((q) =>
+          q.text.includes("FROM contracts k")
+            ? [{ ...CONTRACT_JOIN, status }]
+            : [{ id: "t1", reference: "ctr-k1/1" }],
+        );
+        await expect(generateContractInstallments(client, "A", "k1")).rejects.toBeInstanceOf(
+          ContractRuleError,
+        );
+        // gate ANTES do replay: nenhuma leitura de tuitions pode vazar o lote
+        expect(queries.some((q) => q.text.includes("FROM tuitions"))).toBe(false);
+      });
+    }
+    it("status ACTIVE segue para o replay idempotente", async () => {
+      const { client } = fakeClient((q) =>
+        q.text.includes("FROM contracts k")
+          ? [CONTRACT_JOIN]
+          : [{ id: "t1", reference: "ctr-k1/1" }],
+      );
+      await expect(generateContractInstallments(client, "A", "k1")).resolves.toBeTruthy();
+    });
   });
   it("terms inválidos → 422", async () => {
     const { client } = fakeClient((q) =>

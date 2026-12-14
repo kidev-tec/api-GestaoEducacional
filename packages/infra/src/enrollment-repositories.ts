@@ -112,10 +112,16 @@ export async function transitionEnrollment(
   }
   const r = await c.query(
     `UPDATE course_enrollments SET status = $3, cancel_reason = $4, updated_at = now()
-     WHERE tenant_id = $1 AND id = $2
+     WHERE tenant_id = $1 AND id = $2 AND status = $5
      RETURNING id, tenant_id, course_id, person_id, status`,
-    [tenantId, id, to, to === "CANCELED" ? reason : null],
+    [tenantId, id, to, to === "CANCELED" ? reason : null, current.status],
   );
+  // F3-A09: UPDATE condicional — o status mudou entre a leitura e o write
+  // (concorrência) → conflito de versão 409, nunca um write cego.
+  if (!r.rowCount)
+    throw new VersionConflictError(
+      `status da matrícula mudou durante a transição (era ${current.status})`,
+    );
   return toEnrollment(r.rows[0] as EnrollmentRow);
 }
 
@@ -244,19 +250,51 @@ export async function supersedeContract(
   const current = await getContract(c, tenantId, id);
   if (current.status !== "ACTIVE")
     throw new ContractRuleError("somente contrato ACTIVE pode ser substituído");
+  // F3-A04: nova versão nasce ACTIVE (herda assinatura) na MESMA transação —
+  // invariante "nunca zero contratos ACTIVE por matrícula com contrato vigente"
+  // nunca é observável, e a matrícula segue elegível a ACTIVE o tempo todo.
+  const signed = await c.query(
+    "SELECT signed_by, signed_via FROM contracts WHERE tenant_id = $1 AND id = $2",
+    [tenantId, id],
+  );
+  const { signed_by: signedBy, signed_via: signedVia } = signed.rows[0] as {
+    signed_by: string | null;
+    signed_via: string | null;
+  };
   // 23505 no UNIQUE(enrollment_id, version) → conflito concorrente
   const dup = await c.query("SELECT 1 FROM contracts WHERE enrollment_id = $1 AND version = $2", [
     current.enrollmentId,
     current.version + 1,
   ]);
   if (dup.rowCount) throw new VersionConflictError("nova versão já existe (concorrência)");
+  // F3-A04: a transição é ATÔMICA e SEMPRE deixa exatamente 1 ACTIVE — primeiro
+  // v1 sai de ACTIVE (senão o índice parcial uq_contracts_one_active barraria o
+  // INSERT de v2 ACTIVE), depois v2 nasce ACTIVE herdando a assinatura. Se o
+  // INSERT falhar, o rollback da transação devolve v1 a ACTIVE — o estado
+  // "zero ACTIVE" nunca é observável fora da tx.
+  const nextId = randomUUID();
+  const old = await c.query(
+    `UPDATE contracts SET status = 'SUPERSEDED', superseded_by = $3
+     WHERE tenant_id = $1 AND id = $2 AND status = 'ACTIVE'
+     RETURNING 1`,
+    [tenantId, id, nextId],
+  );
+  if (!old.rowCount) throw new VersionConflictError("contrato não está mais ACTIVE (concorrência)");
   const next = await (async () => {
     try {
       return await c.query(
-        `INSERT INTO contracts (id, tenant_id, enrollment_id, version, terms)
-         VALUES ($1,$2,$3,$4,$5::jsonb)
+        `INSERT INTO contracts (id, tenant_id, enrollment_id, version, terms, status, signed_by, signed_via, signed_at)
+         VALUES ($1,$2,$3,$4,$5::jsonb,'ACTIVE',$6,$7,now())
          RETURNING id, tenant_id, enrollment_id, version, status, terms, superseded_by`,
-        [randomUUID(), tenantId, current.enrollmentId, current.version + 1, JSON.stringify(terms)],
+        [
+          nextId,
+          tenantId,
+          current.enrollmentId,
+          current.version + 1,
+          JSON.stringify(terms),
+          signedBy,
+          signedVia,
+        ],
       );
     } catch (e) {
       // 23505 no UNIQUE(enrollment_id, version): pre-check acima não é atômico —
@@ -266,12 +304,5 @@ export async function supersedeContract(
       throw e;
     }
   })();
-  const old = await c.query(
-    `UPDATE contracts SET status = 'SUPERSEDED', superseded_by = $3
-     WHERE tenant_id = $1 AND id = $2 AND status = 'ACTIVE'
-     RETURNING 1`,
-    [tenantId, id, (next.rows[0] as ContractRow).id],
-  );
-  if (!old.rowCount) throw new VersionConflictError("contrato não está mais ACTIVE (concorrência)");
   return toContract(next.rows[0] as ContractRow);
 }

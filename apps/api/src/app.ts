@@ -4905,13 +4905,8 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
           const batch = await generateContractInstallments(c, request.tenantId, id);
           const k = await getContract(c, request.tenantId, id);
           // eventId determinístico: replay do POST reenfileira o mesmo id → dedupe
-          await emitContractInstallmentsGenerated(
-            c,
-            request.tenantId,
-            id,
-            batch.length,
-            k.terms.totalCents,
-          );
+          // F3-A05: payload com bruto/desconto/líquido consistente com as parcelas
+          await emitContractInstallmentsGenerated(c, request.tenantId, id, k.terms, batch.length);
           return batch;
         });
         return reply.status(replay ? 200 : 201).send({ installments });

@@ -143,20 +143,70 @@ describe("emitContractSuperseded", () => {
 });
 
 describe("emitContractInstallmentsGenerated", () => {
-  it("enfileira contract.installments_generated com count/total e eventId determinístico", async () => {
+  it("enfileira contract.installments_generated com count/bruto/desconto/líquido e eventId determinístico", async () => {
     const { client, queries } = fakeClient(() => [OUTBOX_ROW]);
-    await emitContractInstallmentsGenerated(client, "A", "k1", 6, 120000);
+    await emitContractInstallmentsGenerated(
+      client,
+      "A",
+      "k1",
+      {
+        totalCents: 120000,
+        installmentCount: 6,
+        dueDay: 5,
+        discountPercent: 10,
+      },
+      6,
+    );
     const q = lastOutboxInsert(queries);
     expect(q.values[2]).toBe("contract.installments_generated");
     // eventId determinístico por contrato: replay não duplica (ON CONFLICT id)
     expect(String(q.values[0])).toMatch(/^[0-9a-f-]{36}$/);
-    expect(payloadOf(q)).toEqual({ aggregate_id: "k1", count: 6, total_cents: 120000 });
+    // F3-A05: payload reflete bruto, desconto e LÍQUIDO consistente com as parcelas
+    expect(payloadOf(q)).toEqual({
+      aggregate_id: "k1",
+      count: 6,
+      total_cents: 120000,
+      discount_percent: 10,
+      payable_cents: 108000,
+    });
+  });
+  it("F3-A05: sem desconto → discount_percent 0 e payable = bruto", async () => {
+    const { client, queries } = fakeClient(() => [OUTBOX_ROW]);
+    await emitContractInstallmentsGenerated(
+      client,
+      "A",
+      "k1",
+      {
+        totalCents: 100000,
+        installmentCount: 10,
+        dueDay: 5,
+      },
+      10,
+    );
+    const q = lastOutboxInsert(queries);
+    expect(payloadOf(q)).toEqual({
+      aggregate_id: "k1",
+      count: 10,
+      total_cents: 100000,
+      discount_percent: 0,
+      payable_cents: 100000,
+    });
   });
   it("mesma chamada gera o MESMO event_id (idempotência)", async () => {
     const ids = new Set<string>();
     for (let i = 0; i < 2; i++) {
       const { client, queries } = fakeClient(() => [OUTBOX_ROW]);
-      await emitContractInstallmentsGenerated(client, "A", "k1", 6, 120000);
+      await emitContractInstallmentsGenerated(
+        client,
+        "A",
+        "k1",
+        {
+          totalCents: 120000,
+          installmentCount: 6,
+          dueDay: 5,
+        },
+        6,
+      );
       ids.add(String(lastOutboxInsert(queries).values[0]));
     }
     expect(ids.size).toBe(1);
@@ -165,14 +215,34 @@ describe("emitContractInstallmentsGenerated", () => {
     const { client, queries } = fakeClient((q) =>
       q.text.includes("INSERT INTO outbox_events") ? [] : [OUTBOX_ROW],
     );
-    const row = await emitContractInstallmentsGenerated(client, "A", "k1", 6, 120000);
+    const row = await emitContractInstallmentsGenerated(
+      client,
+      "A",
+      "k1",
+      {
+        totalCents: 120000,
+        installmentCount: 6,
+        dueDay: 5,
+      },
+      6,
+    );
     expect(row.id).toBe(OUTBOX_ROW.id);
     expect(queries.some((q) => q.text.includes("FROM outbox_events WHERE id ="))).toBe(true);
   });
   it("replay cujo id pertence a outro tenant → OutboxConflictError", async () => {
     const { client } = fakeClient(() => []);
     await expect(
-      emitContractInstallmentsGenerated(client, "A", "k1", 6, 120000),
+      emitContractInstallmentsGenerated(
+        client,
+        "A",
+        "k1",
+        {
+          totalCents: 120000,
+          installmentCount: 6,
+          dueDay: 5,
+        },
+        6,
+      ),
     ).rejects.toBeInstanceOf(OutboxConflictError);
   });
 });

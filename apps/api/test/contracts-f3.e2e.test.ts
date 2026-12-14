@@ -256,7 +256,8 @@ describe("F3-3 contracts/enrollments", () => {
     expect(sup.statusCode, sup.body).toBe(201);
     const v2 = sup.json() as { id: string; version: number; status: string };
     expect(v2.version).toBe(2);
-    expect(v2.status).toBe("DRAFT");
+    // F3-A04: v2 nasce ACTIVE (substituição atômica — nunca zero ACTIVE)
+    expect(v2.status).toBe("ACTIVE");
     contractV2 = v2.id;
 
     const old = await app.inject({

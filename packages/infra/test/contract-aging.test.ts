@@ -10,7 +10,12 @@
  * exato) → registrado como GAP na entrega.
  */
 import { describe, expect, it, vi } from "vitest";
-import { getContractAging, overdueBucket } from "../src/contract-aging.js";
+import {
+  DEFAULT_TENANT_TIMEZONE,
+  getContractAging,
+  overdueBucket,
+  todayInTimezone,
+} from "../src/contract-aging.js";
 import { NotFoundError } from "../src/people-repositories.js";
 
 type Q = { text: string; values: unknown[] };
@@ -127,6 +132,71 @@ describe("getContractAging", () => {
     const { client } = fakeClient((q) => (q.text.includes("FROM contracts") ? [CONTRACT_ROW] : []));
     const aging = await getContractAging(client, "A", "k1");
     expect(aging.totalOverdueCents).toBe(0);
+  });
+
+  // F3-A08 — data de referência do aging no TIMEZONE DO TENANT, não do servidor.
+  describe("F3-A08: todayInTimezone", () => {
+    it("mesmo instante em fusos distintos gera datas distintas (02:00Z = 12-10 UTC / 12-09 SP / 12-10 Tokyo)", () => {
+      const now = new Date("2026-12-10T02:00:00Z");
+      expect(todayInTimezone(now, "UTC")).toBe("2026-12-10");
+      expect(todayInTimezone(now, "America/Sao_Paulo")).toBe("2026-12-09");
+      expect(todayInTimezone(now, "Asia/Tokyo")).toBe("2026-12-10");
+    });
+    it("meia-noite local do tenant: instante anterior à meia-noite UTC ainda é ontem em SP", () => {
+      const now = new Date("2026-06-15T23:30:00Z"); // 15/06 23:30Z = 15/06 20:30 SP
+      expect(todayInTimezone(now, "America/Sao_Paulo")).toBe("2026-06-15");
+      expect(todayInTimezone(now, "UTC")).toBe("2026-06-15");
+      const edge = new Date("2026-06-15T02:30:00Z"); // 15/06 02:30Z = 14/06 23:30 SP
+      expect(todayInTimezone(edge, "America/Sao_Paulo")).toBe("2026-06-14");
+    });
+    it("timezone inválido → RangeError (nunca data silenciosamente errada)", () => {
+      expect(() => todayInTimezone(new Date(), "Marte/Olympus")).toThrow(RangeError);
+    });
+    it("DEFAULT_TENANT_TIMEZONE exportado e válido", () => {
+      expect(DEFAULT_TENANT_TIMEZONE).toBe("America/Sao_Paulo");
+    });
+  });
+
+  // F3-A06 — aging por SALDO devedor (parciais), não pelo valor cheio do título.
+  describe("F3-A06: quitação parcial conta pelo saldo", () => {
+    it("OPEN 15000 com 5000 pagos → bucket pelo saldo 10000", async () => {
+      const { client, queries } = fakeClient((q) =>
+        q.text.includes("FROM contracts")
+          ? [CONTRACT_ROW]
+          : [{ ...tuitionsRows([{ daysAgo: 40, cents: 15000 }])[0], paid_cents: 5000 }],
+      );
+      const aging = await getContractAging(client, "A", "k1", AS_OF);
+      expect(aging.buckets["31-60"]).toEqual({ count: 1, amountCents: 10000 });
+      expect(aging.totalOverdueCents).toBe(10000);
+      // a query agrega alocações de pagamento (join payment_allocations/ledger)
+      expect(queries.some((q) => q.text.includes("payment_allocations"))).toBe(true);
+    });
+    it("saldo quitado por completo (paid = amount) → não conta", async () => {
+      const { client } = fakeClient((q) =>
+        q.text.includes("FROM contracts")
+          ? [CONTRACT_ROW]
+          : [{ ...tuitionsRows([{ daysAgo: 40, cents: 15000 }])[0], paid_cents: 15000 }],
+      );
+      const aging = await getContractAging(client, "A", "k1", AS_OF);
+      expect(aging.totalOverdueCents).toBe(0);
+      expect(aging.buckets["31-60"]).toEqual({ count: 0, amountCents: 0 });
+    });
+    it("pago acima do valor (reversão/estorno líquido) → não conta", async () => {
+      const { client } = fakeClient((q) =>
+        q.text.includes("FROM contracts")
+          ? [CONTRACT_ROW]
+          : [{ ...tuitionsRows([{ daysAgo: 40, cents: 15000 }])[0], paid_cents: 16000 }],
+      );
+      const aging = await getContractAging(client, "A", "k1", AS_OF);
+      expect(aging.totalOverdueCents).toBe(0);
+    });
+  });
+
+  // F3-A07 — semântica do bucket "60+" formalizada: atraso > 60 (61+);
+  // 60 pertence a 31-60 (intervalos justapostos sem sobreposição).
+  it("F3-A07: fronteiras 60 → 31-60 e 61 → 60+ (semântica 61+)", () => {
+    expect(overdueBucket(60)).toBe("31-60");
+    expect(overdueBucket(61)).toBe("60+");
   });
 
   it("due_date como STRING também é formatada (driver textual)", async () => {

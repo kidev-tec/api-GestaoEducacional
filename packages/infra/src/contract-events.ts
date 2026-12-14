@@ -6,8 +6,8 @@
  * explícito, type snake_case.
  */
 import { enqueueOutbox, type OutboxRow } from "./outbox-repositories.js";
-import { deterministicUuid } from "./contract-installments.js";
-import type { Contract, Enrollment } from "./enrollment-repositories.js";
+import { deterministicUuid, payableCents } from "./contract-installments.js";
+import type { Contract, ContractTerms, Enrollment } from "./enrollment-repositories.js";
 
 const EVENT_VERSION = "1.0.0";
 type C = PoolClient | { query: import("pg").Pool["query"] };
@@ -92,19 +92,27 @@ export async function emitContractSuperseded(
  * Installments: eventId DETERMINÍSTICO por (tenant, contrato) — replay do POST
  * /installments reenfileira o MESMO id e o ON CONFLICT DO NOTHING do outbox
  * deduplica (idempotência por event_id na fonte, antes do worker).
+ * F3-A05: payload reflete BRUTO, DESCONTO e LÍQUIDO consistentes com as parcelas
+ * geradas (o líquido é a mesma fonte única usada na geração — payableCents).
  */
 export async function emitContractInstallmentsGenerated(
   c: C,
   tenantId: string,
   contractId: string,
+  terms: ContractTerms,
   count: number,
-  totalCents: number,
 ): Promise<OutboxRow> {
   return enqueueOutbox(c, {
     tenantId,
     type: "contract.installments_generated",
     version: EVENT_VERSION,
-    payload: { aggregate_id: contractId, count, total_cents: totalCents },
+    payload: {
+      aggregate_id: contractId,
+      count,
+      total_cents: terms.totalCents,
+      discount_percent: terms.discountPercent ?? 0,
+      payable_cents: payableCents(terms),
+    },
     eventId: deterministicUuid(`outbox:contract.installments_generated:${tenantId}:${contractId}`),
   });
 }

@@ -146,13 +146,19 @@ export async function listContractTuitions(
   return (r.rows as Record<string, unknown>[]).map(toInstallment);
 }
 
+/** Líquido pagável após desconto (half-even) — F3-A05: fonte única do cálculo. */
+export function payableCents(terms: ContractTerms): number {
+  const discount = terms.discountPercent ?? 0;
+  return halfEven((terms.totalCents * (100 - discount)) / 100);
+}
+
 export async function generateContractInstallments(
   c: Pg,
   tenantId: string,
   contractId: string,
 ): Promise<ContractInstallment[]> {
   const contract = await c.query(
-    `SELECT k.id, k.terms, k.created_at, e.person_id
+    `SELECT k.id, k.terms, k.status, k.created_at, e.person_id
          FROM contracts k
          JOIN course_enrollments e ON e.tenant_id = k.tenant_id AND e.id = k.enrollment_id
         WHERE k.tenant_id = $1 AND k.id = $2`,
@@ -161,13 +167,20 @@ export async function generateContractInstallments(
   if (!contract.rowCount) throw new NotFoundError("contract");
   const {
     terms,
+    status,
     created_at: createdAt,
     person_id: studentId,
   } = contract.rows[0] as {
     terms: ContractTerms;
+    status: string;
     created_at: string;
     person_id: string;
   };
+
+  // F3-A03: ciclo financeiro só abre sobre contrato ACTIVE — DRAFT/CANCELED/
+  // SUPERSEDED são rejeitados ANTES de qualquer leitura/exposição de parcelas.
+  if (status !== "ACTIVE")
+    throw new ContractRuleError(`parcelas exigem contrato ACTIVE (status: ${status})`);
 
   // Replay idempotente: prefixo do contrato já gerado → devolve as existentes, nunca duplica.
   const existing = await c.query(
@@ -177,8 +190,7 @@ export async function generateContractInstallments(
   );
   if (existing.rowCount) return (existing.rows as Record<string, unknown>[]).map(toInstallment);
 
-  const discount = terms.discountPercent ?? 0;
-  const payable = halfEven((terms.totalCents * (100 - discount)) / 100);
+  const payable = payableCents(terms);
   validateTerms(terms, payable);
 
   const planName = `ctr-${contractId}`;
