@@ -3,7 +3,7 @@
   "testRunner": "vitest",
   "coverageAnalysis": "perTest",
   "mutate": ["src/**/*.ts", "!src/index.ts"],
-  "reporters": ["html", "clear-text", "progress"],
+  "reporters": ["html", "clear-text", "progress", "json"],
   "thresholds": {
     "high": 95,
     "low": 90,

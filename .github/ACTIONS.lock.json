@@ -1,0 +1,44 @@
+[
+  {
+    "action": "actions/checkout",
+    "ref": "v4",
+    "sha": "11d5960a326750d5838078e36cf38b85af677262",
+    "resolvedAt": "2026-12-07"
+  },
+  {
+    "action": "actions/setup-node",
+    "ref": "v4",
+    "sha": "49933ea5288caeca8642d1e84afbd3f7d6820020",
+    "resolvedAt": "2026-12-07"
+  },
+  {
+    "action": "actions/upload-artifact",
+    "ref": "v4",
+    "sha": "ea165f8d65b6e75b540449e92b4886f43607fa02",
+    "resolvedAt": "2026-12-07"
+  },
+  {
+    "action": "actions/download-artifact",
+    "ref": "v4",
+    "sha": "d3f86a106a0bac45b974a628896c90dbdf5c8093",
+    "resolvedAt": "2026-12-07"
+  },
+  {
+    "action": "gitleaks/gitleaks-action",
+    "ref": "v2",
+    "sha": "ff98106e4c7b2bc287b24eaf42907196329070c7",
+    "resolvedAt": "2026-12-07"
+  },
+  {
+    "action": "github/codeql-action/init",
+    "ref": "v3.39.5",
+    "sha": "74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6",
+    "resolvedAt": "2026-12-07"
+  },
+  {
+    "action": "github/codeql-action/analyze",
+    "ref": "v3.39.5",
+    "sha": "74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6",
+    "resolvedAt": "2026-12-07"
+  }
+]

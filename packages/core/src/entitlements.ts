@@ -2,13 +2,7 @@
  * Entitlements de módulos por tenant — avaliados no serviço/API,
  * nunca só na interface (PLATFORM_STRATEGY.md regra 5).
  */
-export type ModuleName =
-  | 'crm'
-  | 'enrollment'
-  | 'academic'
-  | 'finance'
-  | 'billing'
-  | 'audit';
+export type ModuleName = "crm" | "enrollment" | "academic" | "finance" | "billing" | "audit";
 
 export class ModuleCatalog {
   private enabled = new Map<string, Set<ModuleName>>();
@@ -41,6 +35,6 @@ export class ModuleCatalog {
 export class ModuleNotEntitledError extends Error {
   constructor(tenantId: string, mod: ModuleName) {
     super(`module ${mod} not entitled for tenant ${tenantId}`);
-    this.name = 'ModuleNotEntitledError';
+    this.name = "ModuleNotEntitledError";
   }
 }

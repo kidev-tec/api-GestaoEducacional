@@ -2,8 +2,8 @@
  * Finance ledger — spec: specs/canonical/FINANCE-IDEMPOTENCY.md
  * Centavos inteiros (nunca float), append-only, idempotência, reversão vinculada.
  */
-import type { TenantContext } from '@erp/core/src/tenancy.js';
-import { AuditStore } from '@erp/core/src/audit.js';
+import type { TenantContext } from "@erp/core/src/tenancy.js";
+import type { AuditStore } from "@erp/core/src/audit.js";
 
 /** Valor monetário em centavos inteiros. Fabricação via this, proibindo float. */
 export class Money {
@@ -16,8 +16,8 @@ export class Money {
     return new Money(cents);
   }
   /** Proibido: criar Money a partir de float não inteiro. */
-  static fromFloat(value: number): never {
-    throw new Error('float money is forbidden; use integer cents');
+  static fromFloat(_value: number): never {
+    throw new Error("float money is forbidden; use integer cents");
   }
   add(other: Money): Money {
     return new Money(this.cents + other.cents);
@@ -27,7 +27,7 @@ export class Money {
   }
 }
 
-export type LedgerEntryType = 'CHARGE' | 'PAYMENT' | 'REVERSAL';
+export type LedgerEntryType = "CHARGE" | "PAYMENT" | "REVERSAL";
 
 export interface LedgerEntry {
   readonly id: string;
@@ -42,15 +42,15 @@ export interface LedgerEntry {
 
 export class ReversalWithoutOriginError extends Error {
   constructor() {
-    super('reversal must reference the original entry');
-    this.name = 'ReversalWithoutOriginError';
+    super("reversal must reference the original entry");
+    this.name = "ReversalWithoutOriginError";
   }
 }
 
 export class IdempotencyConflictError extends Error {
   constructor(key: string) {
     super(`idempotency key ${key} reused with different payload`);
-    this.name = 'IdempotencyConflictError';
+    this.name = "IdempotencyConflictError";
   }
 }
 
@@ -72,7 +72,7 @@ export class Ledger {
     opts: { idempotencyKey?: string; reverses?: string } = {},
   ): LedgerEntry {
     const amount = Money.fromCents(amountCents); // rejeita float na porta
-    if (type === 'REVERSAL' && !opts.reverses) {
+    if (type === "REVERSAL" && !opts.reverses) {
       throw new ReversalWithoutOriginError();
     }
     if (opts.reverses) {
@@ -82,12 +82,12 @@ export class Ledger {
         throw new ReversalWithoutOriginError();
       }
       // REVERSAL não é reversível: cadeias de reversão criariam lançamentos fantasma
-      if (original.type === 'REVERSAL') {
-        throw new Error('cannot reverse a reversal; reverse the original CHARGE/PAYMENT');
+      if (original.type === "REVERSAL") {
+        throw new Error("cannot reverse a reversal; reverse the original CHARGE/PAYMENT");
       }
       // reversão explicita vínculo com valor oposto do original
       if (amount.cents !== -original.amountCents) {
-        throw new Error('reversal amount must exactly negate the original entry');
+        throw new Error("reversal amount must exactly negate the original entry");
       }
     }
 
@@ -112,13 +112,16 @@ export class Ledger {
     });
     this.entries.push(entry);
     if (opts.idempotencyKey) {
-      this.idempotency.set(`${tenantCtx.tenantId}:${opts.idempotencyKey}`, { fingerprint, entryId: entry.id });
+      this.idempotency.set(`${tenantCtx.tenantId}:${opts.idempotencyKey}`, {
+        fingerprint,
+        entryId: entry.id,
+      });
     }
     this.audit.append({
       tenantId: tenantCtx.tenantId,
-      actorId: 'system',
+      actorId: "system",
       action: `ledger.${type.toLowerCase()}`,
-      resourceType: 'ledger-entry',
+      resourceType: "ledger-entry",
       resourceId: entry.id,
     });
     return entry;

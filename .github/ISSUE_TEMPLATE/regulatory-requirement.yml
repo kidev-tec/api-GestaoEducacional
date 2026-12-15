@@ -1,0 +1,50 @@
+name: Requisito regulatório
+description: Registre exigência legal/regulatória (LGPD, ASVS, etc.)
+labels: ["type:compliance"]
+body:
+  - type: dropdown
+    id: fonte
+    attributes:
+      label: Fonte normativa
+      options:
+        - LGPD
+        - ASVS
+        - PCI-DSS
+        - outra
+    validations:
+      required: true
+  - type: input
+    id: requisito_id
+    attributes:
+      label: ID do requisito
+      description: "Identificador verificável na norma (ex.: LGPD art. 37; ASVS 5.x.y)."
+    validations:
+      required: true
+  - type: textarea
+    id: escopo
+    attributes:
+      label: Escopo
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Critérios de conformidade
+    validations:
+      required: true
+  - type: input
+    id: prazo
+    attributes:
+      label: Prazo
+      description: Apenas data real e comprovável — SLA não é inventado.
+  - type: dropdown
+    id: risco
+    attributes:
+      label: Risco
+      options:
+        - low
+        - medium
+        - high
+        - critical
+    validations:
+      required: true

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "repo": "api-GestaoEducacional",
+  "jobs": [
+    { "id": "setup-doctor", "lane": "pr", "timeout": 5 },
+    { "id": "lint-format", "lane": "pr", "timeout": 10 },
+    { "id": "typecheck", "lane": "pr", "timeout": 10 },
+    { "id": "unit-coverage", "lane": "pr", "timeout": 45 },
+    { "id": "manifest-validate", "lane": "pr", "timeout": 5 },
+    { "id": "dod-audit", "lane": "pr", "timeout": 15 },
+    { "id": "gpg-verify", "lane": "pr", "timeout": 5 },
+    { "id": "secret-scan", "lane": "pr", "timeout": 5 },
+    { "id": "sast-codeql", "lane": "pr", "timeout": 25 },
+    { "id": "dependency-audit", "lane": "pr", "timeout": 5 },
+    { "id": "sbom-licenses", "lane": "pr", "timeout": 10 },
+    { "id": "quality-gate", "lane": "pr", "timeout": 5, "aggregator": true },
+    { "id": "mutation-score", "lane": "nightly", "timeout": 120 },
+    { "id": "full-audit", "lane": "nightly", "timeout": 5 },
+    { "id": "release-manifest", "lane": "release", "timeout": 60 },
+    { "id": "release-gate", "lane": "release", "timeout": 60 }
+  ]
+}

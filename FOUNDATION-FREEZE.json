@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "artifact": "FOUNDATION-FREEZE",
+  "repo": "kidev-tec/api-GestaoEducacional",
+  "generatedAt": "2026-12-10",
+  "status": "BASELINE_CANDIDATE",
+  "statusModel": {
+    "baselineCandidate": "Estrutura + evidências + CI verde no head atual do PR #1 (pós-reassinatura). Registrada, NÃO aprovada.",
+    "humanApproval": "PENDING — Ezequias revisa PR #1; Rafael decide merges.",
+    "integration": "BLOCKED — merge/deploy/branch-protection são ação humana."
+  },
+  "baseline": {
+    "pr": 1,
+    "sourceBranch": "docs/three-contracts-v0.1",
+    "sourceHead": "1115a8585bdb20e1400d3e324867a1ffe671b8ab",
+    "reconciliationBranch": "feat/f0-reconciliation",
+    "thresholds": "100x4 intactos; nenhum gate enfraquecido"
+  },
+  "evidence": {
+    "ciPrPullRequest": {
+      "runId": 48446475031,
+      "url": "https://github.com/kidev-tec/api-GestaoEducacional/actions/runs/48446475031",
+      "headSha": "1115a8585bdb20e1400d3e324867a1ffe671b8ab",
+      "conclusion": "success"
+    },
+    "ciPrPush": {
+      "runId": 48446466483,
+      "url": "https://github.com/kidev-tec/api-GestaoEducacional/actions/runs/48446466483",
+      "headSha": "1115a8585bdb20e1400d3e324867a1ffe671b8ab",
+      "conclusion": "success"
+    },
+    "legacyGatesLaneParity": {
+      "runId": 48446474895,
+      "url": "https://github.com/kidev-tec/api-GestaoEducacional/actions/runs/48446474895",
+      "headSha": "1115a8585bdb20e1400d3e324867a1ffe671b8ab",
+      "conclusion": "success",
+      "note": "gates.yml verde no mesmo head — base da paridade para remoção do lane legado"
+    },
+    "branchProtection": "NOT_CONFIGURED (branches/staging/protection -> 404; rulesets vazios, verificado 2026-12-10)"
+  },
+  "f0Actions": {
+    "gatesYmlLegacyRemoved": true,
+    "gatesParityBasis": "gates.yml (npm ci, typecheck, npm test 100x4, audit-dod --full, coverage upload) integralmente coberto por ci-pr (typecheck, unit-coverage, dod-audit + lanes adicionais)",
+    "contextUpdated": ["context/manifest.json", "context/foundation-readiness.md"],
+    "agentsMdPython3": "APPLIED — card t_72f1f976 item 1 (explicit human instruction): line 50 `python` -> `python3` (also site/app in this F0 round)"
+  },
+  "reviews": ["t_0605fb4b", "t_16783d3d", "t_8795f97a", "t_e1c033ae", "t_5068c812"],
+  "pendingHumanDecisions": [
+    {
+      "id": "DES-DEC-01",
+      "question": "Fonte canônica de tokens: DESIGN_TOKENS.json (documentado) vs tokens.css (runtime)",
+      "options": [
+        "A: DESIGN_TOKENS.json canônico, migrar tokens.css a gerar dele",
+        "B: tokens.css runtime autoridade, regenerar DESIGN_TOKENS.json",
+        "C: Figma variables como fonte única, gerar ambos (exige workspace comercial verificado)"
+      ],
+      "recommendationRecordedNotDecided": "B curto prazo; A como alvo de evolução. Decisão: Rafael.",
+      "owner": "Rafael Zendron"
+    }
+  ],
+  "declaredBlockers": [
+    "Aprovação humana dos PRs #1 por Ezequias (pendente nos 3 repos)",
+    "Branch protection em main/staging (ação humana, hoje inexistente)",
+    "DES-DEC-01 sem decisão",
+    "Consentimento p/ escrita em AGENTS.md (agent-instruction file)"
+  ],
+  "rules": [
+    "Sem merge/deploy/proteção por agentes; merge é humano",
+    "Thresholds 100x4 intactos",
+    "Agenva e site-kidev fora de escopo"
+  ],
+  "manifestStatus": {
+    "manifest": "CANDIDATE (schema enum)",
+    "freezeArtifact": "BASELINE_CANDIDATE"
+  }
+}

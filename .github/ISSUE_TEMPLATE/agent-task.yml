@@ -1,0 +1,46 @@
+name: Task de agente
+description: Especifique trabalho executável por agente AI com autonomia declarada
+labels: ["agent:eligible"]
+body:
+  - type: textarea
+    id: objetivo
+    attributes:
+      label: Objetivo
+    validations:
+      required: true
+  - type: input
+    id: card_id
+    attributes:
+      label: Card ID
+    validations:
+      required: true
+  - type: textarea
+    id: escopo
+    attributes:
+      label: Escopo (inclui fora de escopo)
+    validations:
+      required: true
+  - type: textarea
+    id: criterios
+    attributes:
+      label: Critérios de aceite
+    validations:
+      required: true
+  - type: textarea
+    id: evidencia
+    attributes:
+      label: Evidência exigida
+      description: O que constitui prova de conclusão.
+    validations:
+      required: true
+  - type: textarea
+    id: permissoes
+    attributes:
+      label: Permissões e revisão humana
+      description: Autonomia concedida e quando revisão humana é exigida.
+    validations:
+      required: true
+  - type: textarea
+    id: dependencias
+    attributes:
+      label: Dependências

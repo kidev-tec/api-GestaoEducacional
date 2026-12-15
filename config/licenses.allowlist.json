@@ -1,0 +1,20 @@
+{
+  "allow": [
+    "MIT",
+    "MIT*",
+    "Apache-2.0",
+    "Apache 2.0",
+    "ISC",
+    "0BSD",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "Unlicense",
+    "Python-2.0",
+    "BlueOak-1.0.0",
+    "CC-BY-3.0",
+    "CC-BY-4.0"
+  ],
+  "ownPackages": ["@erp/api", "@erp/core", "@erp/education", "@erp/infra"],
+  "doc": "Allowlist de licenças (SPEC D-13). Sufixo '*' = família da licença (license-checker emite p.ex. 'MIT*'). Expressões OR são aceitas se todos os termos estiverem na allowlist. ownPackages = workspaces privados do monorepo (UNLICENSED intencional — código próprio, não distribuído como componente FOSS). BlueOak-1.0.0 = permissiva estilo MIT (isaacs/lru-cache, minimatch et al.) e CC-BY-3.0/4.0 = dados de atribuição (spdx, caniuse-lite) — aceitos com atribuição obrigatória mantida. Ajustes = commit explícito com justificativa."
+}

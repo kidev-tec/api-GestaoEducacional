@@ -1,0 +1,24 @@
+# gitleaks — allowlist justificada (SPEC D-12)
+# Apenas fixtures/valores sintéticos de teste. Dados de produção são proibidos nos repos.
+title = "gitleaks config (api-GestaoEducacional)"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+description = "generic api key"
+
+[allowlist]
+description = "fixtures sintéticas de teste e docs"
+paths = [
+  '''(^|/)coverage/''',
+  '''(^|/)dist/''',
+  '''(^|/)node_modules/''',
+]
+regexes = [
+  # exemplo canônico de token sintético usado nos testes E2E (não é segredo)
+  '''test-secret-''',
+  '''synthetic-''',
+  '''TEST_TOKEN''',
+]

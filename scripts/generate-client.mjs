@@ -5,13 +5,13 @@
  *
  * Uso: node scripts/generate-client.mjs [baseUrl]
  */
-import { writeFileSync, mkdirSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { writeFileSync, mkdirSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const baseUrl = process.argv[2] ?? 'http://localhost:3000';
-const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = join(root, 'apps/web/src/api-client');
+const baseUrl = process.argv[2] ?? "http://localhost:3000";
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const outDir = join(root, "apps/web/src/api-client");
 
 const res = await fetch(`${baseUrl}/openapi.json`);
 if (!res.ok) throw new Error(`API respondeu ${res.status} — suba a API primeiro`);
@@ -22,21 +22,21 @@ const operations = [];
 
 for (const [path, methods] of Object.entries(paths)) {
   for (const [method, op] of Object.entries(methods)) {
-    if (typeof op !== 'object' || !op?.operationId && !op?.description && !op?.summary) {
+    if (typeof op !== "object" || (!op?.operationId && !op?.description && !op?.summary)) {
       // ainda assim aceitamos rotas sem operationId: geramos nome do path
     }
-    const name = op.operationId ?? op.summary ?? `${method}${path.replaceAll('/', '-')}`;
+    const name = op.operationId ?? op.summary ?? `${method}${path.replaceAll("/", "-")}`;
     operations.push({ name: toCamel(name), method: method.toUpperCase(), path, op });
   }
 }
 
 function toCamel(s) {
   return s
-    .replace(/[{}]/g, '')
+    .replace(/[{}]/g, "")
     .split(/[^a-zA-Z0-9]+/)
     .filter(Boolean)
     .map((w, i) => (i === 0 ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()))
-    .join('');
+    .join("");
 }
 
 function paramsOf(path) {
@@ -91,29 +91,32 @@ async function request<T>(method: string, path: string, opts: { body?: unknown; 
 
 for (const op of operations) {
   const pathParams = paramsOf(op.path);
-  const hasBody = ['POST', 'PUT', 'PATCH'].includes(op.method);
-  const needsKey = op.path.includes('/ledger/entries') || op.path === '/v1/enrollments';
+  const hasBody = ["POST", "PUT", "PATCH"].includes(op.method);
+  const needsKey = op.path.includes("/ledger/entries") || op.path === "/v1/enrollments";
   const paramsList = [
     ...pathParams.map((p) => `${p}: string`),
-    hasBody ? 'body: unknown' : null,
-    needsKey ? 'idempotencyKey: string' : null,
+    hasBody ? "body: unknown" : null,
+    needsKey ? "idempotencyKey: string" : null,
   ].filter(Boolean);
 
   const headersParts = [
     ...(needsKey ? ["'idempotency-key': idempotencyKey"] : []),
     ...pathParams.map((p) => `${p}: ${p}`),
   ];
-  const optsParts = [hasBody ? 'body' : '', headersParts.length ? `headers: { ${headersParts.join(', ')} }` : ''].filter(Boolean);
-  const optsArg = optsParts.length ? `{ ${optsParts.join(', ')} }` : '';
+  const optsParts = [
+    hasBody ? "body" : "",
+    headersParts.length ? `headers: { ${headersParts.join(", ")} }` : "",
+  ].filter(Boolean);
+  const optsArg = optsParts.length ? `{ ${optsParts.join(", ")} }` : "";
 
   code += `
-export function ${op.name}(${paramsList.join(', ')}): Promise<unknown> {
-  return request<unknown>('${op.method}', '${op.path}'${optsArg ? `, ${optsArg}` : ''});
+export function ${op.name}(${paramsList.join(", ")}): Promise<unknown> {
+  return request<unknown>('${op.method}', '${op.path}'${optsArg ? `, ${optsArg}` : ""});
 }
 `;
 }
 
 mkdirSync(outDir, { recursive: true });
-writeFileSync(join(outDir, 'client.ts'), code);
-writeFileSync(join(outDir, 'openapi.snapshot.json'), JSON.stringify(spec, null, 2));
+writeFileSync(join(outDir, "client.ts"), code);
+writeFileSync(join(outDir, "openapi.snapshot.json"), JSON.stringify(spec, null, 2));
 console.log(`Client gerado com ${operations.length} operações → apps/web/src/api-client/`);

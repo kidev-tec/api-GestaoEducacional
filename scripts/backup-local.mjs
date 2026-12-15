@@ -5,9 +5,9 @@
  * Executável: node scripts/backup-local.mjs <dsn> <arquivo-saida>
  *             node scripts/restore-local.mjs <dsn> <arquivo> --confirm-restore
  */
-import { spawnSync } from 'node:child_process';
+import { spawnSync } from "node:child_process";
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
 
 /** Extrai componentes de postgres://user:pass@host:port/db — SEM expor senha. */
 export function parseLocalDsn(dsn) {
@@ -15,23 +15,25 @@ export function parseLocalDsn(dsn) {
   try {
     url = new URL(dsn);
   } catch {
-    throw new Error('DSN inválido (esperado postgres://user:pass@host:port/db)');
+    throw new Error("DSN inválido (esperado postgres://user:pass@host:port/db)");
   }
-  const proto = url.protocol.replace(':', '');
-  if (proto !== 'postgres' && proto !== 'postgresql') {
-    throw new Error('protocolo deve ser postgres:// ou postgresql://');
+  const proto = url.protocol.replace(":", "");
+  if (proto !== "postgres" && proto !== "postgresql") {
+    throw new Error("protocolo deve ser postgres:// ou postgresql://");
   }
   if (!LOCAL_HOSTS.has(url.hostname)) {
-    throw new Error(`host não-local recusado (${url.hostname}); backup/restore só localhost/127.0.0.1`);
+    throw new Error(
+      `host não-local recusado (${url.hostname}); backup/restore só localhost/127.0.0.1`,
+    );
   }
-  if (!url.username || !url.pathname || url.pathname === '/') {
-    throw new Error('DSN precisa de usuário e database');
+  if (!url.username || !url.pathname || url.pathname === "/") {
+    throw new Error("DSN precisa de usuário e database");
   }
   const env = {};
   if (url.password) env.PGPASSWORD = url.password;
   return {
     host: url.hostname,
-    port: url.port || '5432',
+    port: url.port || "5432",
     user: url.username,
     database: url.pathname.slice(1),
     env,
@@ -40,19 +42,24 @@ export function parseLocalDsn(dsn) {
 
 /** Restore NUNCA roda sem confirmação explícita. */
 export function assertRestoreConfirmed(argv) {
-  if (!argv.includes('--confirm-restore')) {
-    throw new Error('restore destrutivo: rode novamente com --confirm-restore');
+  if (!argv.includes("--confirm-restore")) {
+    throw new Error("restore destrutivo: rode novamente com --confirm-restore");
   }
 }
 
 /** Args do pg_dump: sem shell, password via env, arquivo de saída explícito. */
 export function pgDumpArgs(dsn, outFile) {
   return [
-    '--host', dsn.host,
-    '--port', dsn.port,
-    '--username', dsn.user,
-    '--format', 'custom',
-    '--file', outFile,
+    "--host",
+    dsn.host,
+    "--port",
+    dsn.port,
+    "--username",
+    dsn.user,
+    "--format",
+    "custom",
+    "--file",
+    outFile,
     dsn.database,
   ];
 }
@@ -60,12 +67,16 @@ export function pgDumpArgs(dsn, outFile) {
 /** Args do pg_restore: sem shell, com --clean e --if-exists. */
 export function pgRestoreArgs(dsn, inFile) {
   return [
-    '--host', dsn.host,
-    '--port', dsn.port,
-    '--username', dsn.user,
-    '--clean',
-    '--if-exists',
-    '--dbname', dsn.database,
+    "--host",
+    dsn.host,
+    "--port",
+    dsn.port,
+    "--username",
+    dsn.user,
+    "--clean",
+    "--if-exists",
+    "--dbname",
+    dsn.database,
     inFile,
   ];
 }
@@ -76,7 +87,7 @@ export function pgRestoreArgs(dsn, inFile) {
  * (PGHOST, PGSERVICE, PGPASSFILE, PGSSLCERT etc.) NUNCA são herdadas —
  * assim o DSN validado é a única fonte de conexão.
  */
-const ENV_ALLOWLIST = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR'];
+const ENV_ALLOWLIST = ["PATH", "HOME", "LANG", "LC_ALL", "TMPDIR"];
 
 export function buildToolEnv(extra) {
   const env = {};
@@ -89,7 +100,7 @@ export function buildToolEnv(extra) {
 }
 
 export function runLocal(tool, args, env) {
-  const result = spawnSync(tool, args, { env: buildToolEnv(env), stdio: 'inherit' });
+  const result = spawnSync(tool, args, { env: buildToolEnv(env), stdio: "inherit" });
   if (result.error) {
     throw new Error(`${tool} não disponível no PATH (instale o cliente PostgreSQL)`);
   }
@@ -99,20 +110,22 @@ export function runLocal(tool, args, env) {
 }
 
 // --- CLI (só roda como processo principal; testes importam as funções) ---
-const isMain = process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop());
+const isMain = process.argv[1] && import.meta.url.endsWith(process.argv[1].split("/").pop());
 if (isMain) {
-  const mode = process.argv[1].includes('restore') ? 'restore' : 'backup';
+  const mode = process.argv[1].includes("restore") ? "restore" : "backup";
   const dsn = process.argv[2];
   const file = process.argv[3];
   if (!dsn || !file) {
-    console.error(`uso: node scripts/${mode}-local.mjs <dsn-local> <arquivo>${mode === 'restore' ? ' --confirm-restore' : ''}`);
+    console.error(
+      `uso: node scripts/${mode}-local.mjs <dsn-local> <arquivo>${mode === "restore" ? " --confirm-restore" : ""}`,
+    );
     process.exit(2);
   }
   try {
-    if (mode === 'restore') assertRestoreConfirmed(process.argv);
+    if (mode === "restore") assertRestoreConfirmed(process.argv);
     const parsed = parseLocalDsn(dsn);
-    const args = mode === 'backup' ? pgDumpArgs(parsed, file) : pgRestoreArgs(parsed, file);
-    runLocal(mode === 'backup' ? 'pg_dump' : 'pg_restore', args, parsed.env);
+    const args = mode === "backup" ? pgDumpArgs(parsed, file) : pgRestoreArgs(parsed, file);
+    runLocal(mode === "backup" ? "pg_dump" : "pg_restore", args, parsed.env);
     console.log(`${mode} concluído: ${file}`);
   } catch (e) {
     console.error(`ERRO: ${e.message}`);

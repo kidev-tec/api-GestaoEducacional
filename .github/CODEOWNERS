@@ -1,0 +1,3 @@
+# Enforce de CODEOWNERS só é ativado com branch protection (docs/GOVERNANCE/BRANCH_PROTECTION.md, BG-02 — aplicação humana).
+# Conta pessoal: sem teams. Handles verificados apenas.
+* @kidev-tec @rafaumeu

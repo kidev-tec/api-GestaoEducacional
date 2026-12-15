@@ -8,7 +8,7 @@ export interface Actor {
   readonly roles: readonly string[];
 }
 
-export type Action = 'read' | 'write' | 'delete' | 'manage';
+export type Action = "read" | "write" | "delete" | "manage";
 
 export interface PermissionRule {
   readonly role: string;
@@ -24,7 +24,7 @@ export interface Resource {
 export class ForbiddenError extends Error {
   constructor(actorId: string, action: Action, resourceType: string) {
     super(`actor=${actorId} denied ${action} on ${resourceType}`);
-    this.name = 'ForbiddenError';
+    this.name = "ForbiddenError";
   }
 }
 
