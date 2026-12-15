@@ -134,6 +134,27 @@ describe("getContractAging", () => {
     expect(aging.totalOverdueCents).toBe(0);
   });
 
+  // A08 (review PR #2): o teste acima aceita qualquer "hoje". Relógio fixo em
+  // 2026-12-15T02:30Z = 15/12 UTC, 14/12 America/Sao_Paulo. Vencimento 2026-11-14:
+  // 30 dias (SP) → "16-30"; 31 dias (UTC) → "31-60". Mutante de fuso falha aqui.
+  it("asOf default usa data de São Paulo (America/Sao_Paulo), não UTC", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    try {
+      vi.setSystemTime(new Date("2026-12-15T02:30:00Z"));
+      const due = "2026-11-14";
+      const { client } = fakeClient((q) =>
+        q.text.includes("FROM contracts")
+          ? [CONTRACT_ROW]
+          : [{ amount_cents: "9000", due_date: due, status: "OPEN" }],
+      );
+      const aging = await getContractAging(client, "A", "k1");
+      expect(aging.buckets["16-30"]).toEqual({ count: 1, amountCents: 9000 });
+      expect(aging.buckets["31-60"]).toEqual({ count: 0, amountCents: 0 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // F3-A08 — data de referência do aging no TIMEZONE DO TENANT, não do servidor.
   describe("F3-A08: todayInTimezone", () => {
     it("mesmo instante em fusos distintos gera datas distintas (02:00Z = 12-10 UTC / 12-09 SP / 12-10 Tokyo)", () => {
