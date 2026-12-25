@@ -228,6 +228,17 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     }
   });
 
+  app.get('/health/live', async () => ({ status: 'ok' }));
+
+  app.get('/health/ready', async (_request, reply) => {
+    try {
+      await opts.pool.query('SELECT 1');
+      return reply.send({ status: 'ready' });
+    } catch {
+      return reply.status(503).send({ status: 'unavailable', error: 'database unavailable' });
+    }
+  });
+
   // RF-018: log seguro por request — só requestId/tenant/method/route/status/duration.
   app.addHook('onResponse', async (request, reply) => {
     opts.logSink?.(
@@ -245,7 +256,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   app.addHook('onRequest', async (request, reply) => {
     const path = request.url.split('?')[0] ?? '';
     // Superfícies públicas: health/docs e auth. Demais rotas só via sessão.
-    if (path === '/health' || path === '/ready' || path.startsWith('/docs') || path === '/openapi.json' || path.startsWith('/v1/auth/') || path.startsWith('/v1/messaging/webhook/')) return;
+    if (path === '/health' || path === '/health/live' || path === '/health/ready' || path === '/ready' || path.startsWith('/docs') || path.startsWith('/openapi.json') || path.startsWith('/v1/auth/') || path.startsWith('/v1/messaging/webhook/')) return;
     await requireAuth(opts.pool, request, reply);
     if (reply.sent) return;
     request.tenantId = (request as AuthenticatedRequest).user.tenantId;
