@@ -3,7 +3,7 @@
  * Regras: tenant obrigatório por request (X-Tenant-Id em dev; JWT é ADR PROPOSED),
  * erros de domínio mapeados para HTTP sem vazar stacktrace.
  */
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import fastifySwagger from '@fastify/swagger';
 import fastifyApiReference from '@scalar/fastify-api-reference';
 import cors from '@fastify/cors';
@@ -219,14 +219,17 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   });
 
   // RF-019: readiness real contra o Postgres (200 ready / 503 sem stack).
-  app.get('/ready', async (_request, reply) => {
+  const readyHandler = async (_request: FastifyRequest, reply: FastifyReply) => {
     try {
       await opts.pool.query('SELECT 1');
       return reply.send({ status: 'ready' });
     } catch {
       return reply.status(503).send({ status: 'unavailable', error: 'database unavailable' });
     }
-  });
+  };
+  // F4-02: /health/ready é alias de /ready (mesmo handler).
+  app.get('/ready', readyHandler);
+  app.get('/health/ready', readyHandler);
 
   // RF-018: log seguro por request — só requestId/tenant/method/route/status/duration.
   app.addHook('onResponse', async (request, reply) => {
@@ -245,7 +248,7 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
   app.addHook('onRequest', async (request, reply) => {
     const path = request.url.split('?')[0] ?? '';
     // Superfícies públicas: health/docs e auth. Demais rotas só via sessão.
-    if (path === '/health' || path === '/ready' || path.startsWith('/docs') || path === '/openapi.json' || path.startsWith('/v1/auth/') || path.startsWith('/v1/messaging/webhook/')) return;
+    if (path === '/health' || path === '/health/live' || path === '/health/ready' || path === '/ready' || path.startsWith('/docs') || path === '/openapi.json' || path.startsWith('/v1/auth/') || path.startsWith('/v1/messaging/webhook/')) return;
     await requireAuth(opts.pool, request, reply);
     if (reply.sent) return;
     request.tenantId = (request as AuthenticatedRequest).user.tenantId;
@@ -257,7 +260,10 @@ export async function buildApp(opts: BuildOptions): Promise<FastifyInstance> {
     reply.status(404).send({ error: 'resource not found' });
   });
 
-  app.get('/health', async () => ({ status: 'ok' }));
+  // F4-01: liveness sem DB; /health/live é alias de /health (mesmo handler).
+  const liveHandler = async () => ({ status: 'ok' });
+  app.get('/health', liveHandler);
+  app.get('/health/live', liveHandler);
 
   // E04-A review: registro é ADMIN-ONLY (SPEC §4) — sem auto-registro público.
   app.post('/v1/auth/register', {

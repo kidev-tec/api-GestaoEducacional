@@ -85,10 +85,18 @@ describe('E06-06 comissões', () => {
     const conf2 = await app.inject({ method: 'POST', url: `/v1/commissions/${created[0]!.id}/confirm`, headers: { authorization: `Bearer ${adminToken}` }, payload: {} });
     expect(conf2.statusCode).toBe(200);
     expect((conf2.json() as { status: string }).status).toBe('CONFIRMED');
+    // Derive the period from the actual persisted confirmation using the same DB timezone as targetProgress.
+    // A fixed calendar month made this E2E fail after November 2026.
+    const periodResult = await db.pool.query(
+      "SELECT to_char(confirmed_at, 'YYYY-MM') AS period FROM commission_credits WHERE tenant_id = $1 AND id = $2 AND status = 'CONFIRMED'",
+      ['A', created[0]!.id],
+    );
+    const period = (periodResult.rows[0] as { period: string } | undefined)?.period;
+    expect(period).toMatch(/^\d{4}-(0[1-9]|1[0-2])$/);
     // meta + progresso ANTES do reversal (R7 soma só CONFIRMED)
-    const tgt = await app.inject({ method: 'PUT', url: '/v1/commissions/targets', headers: H(), payload: { userId: 'vendedor-1', period: '2026-11', amountCents: 10000 } });
+    const tgt = await app.inject({ method: 'PUT', url: '/v1/commissions/targets', headers: H(), payload: { userId: 'vendedor-1', period, amountCents: 10000 } });
     expect(tgt.statusCode).toBe(200);
-    const prog = await app.inject({ method: 'GET', url: '/v1/commissions/targets/2026-11', headers: H() });
+    const prog = await app.inject({ method: 'GET', url: `/v1/commissions/targets/${period}`, headers: H() });
     const p = prog.json() as Array<{ userId: string; confirmedCents: number; progressPct: number }>;
     expect(p.find((x) => x.userId === 'vendedor-1')!.confirmedCents).toBe(expected);
     // reversal → REVERSED; progresso pós-reversal volta a 0 (só CONFIRMED conta)
@@ -96,7 +104,7 @@ describe('E06-06 comissões', () => {
     const { reversed } = rec3.json() as { reversed: Array<{ status: string }> };
     expect(reversed).toHaveLength(1);
     expect(reversed[0]!.status).toBe('REVERSED');
-    const prog2 = await app.inject({ method: 'GET', url: '/v1/commissions/targets/2026-11', headers: H() });
+    const prog2 = await app.inject({ method: 'GET', url: `/v1/commissions/targets/${period}`, headers: H() });
     expect((prog2.json() as Array<{ userId: string; confirmedCents: number }>).find((x) => x.userId === 'vendedor-1')?.confirmedCents).toBe(0);
   });
 
