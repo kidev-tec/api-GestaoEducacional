@@ -6,6 +6,7 @@
  *             node scripts/restore-local.mjs <dsn> <arquivo> --confirm-restore
  */
 import { spawnSync } from 'node:child_process';
+import { closeSync, fchmodSync, openSync } from 'node:fs';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
 
@@ -88,6 +89,20 @@ export function buildToolEnv(extra) {
   return env;
 }
 
+/**
+ * Dump contém dados pessoais: garante 600 ANTES do pg_dump escrever.
+ * Cria com 0o600 (sem janela) e fchmod cobre arquivo pré-existente mais aberto.
+ * Não trunca: o pg_dump sobrescreve o conteúdo.
+ */
+export function ensurePrivateFile(file) {
+  const fd = openSync(file, 'a', 0o600);
+  try {
+    fchmodSync(fd, 0o600);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export function runLocal(tool, args, env) {
   const result = spawnSync(tool, args, { env: buildToolEnv(env), stdio: 'inherit' });
   if (result.error) {
@@ -111,6 +126,7 @@ if (isMain) {
   try {
     if (mode === 'restore') assertRestoreConfirmed(process.argv);
     const parsed = parseLocalDsn(dsn);
+    if (mode === 'backup') ensurePrivateFile(file);
     const args = mode === 'backup' ? pgDumpArgs(parsed, file) : pgRestoreArgs(parsed, file);
     runLocal(mode === 'backup' ? 'pg_dump' : 'pg_restore', args, parsed.env);
     console.log(`${mode} concluído: ${file}`);
